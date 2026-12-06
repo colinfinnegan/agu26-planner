@@ -882,7 +882,7 @@ function renderCalendar(mine){
 function renderPlan(){
   const mine = items.filter(i => stars.has(i.n)).sort((a,b)=>(a.d+a.s)<(b.d+b.s)?-1:1);
   if (!mine.length){
-    $('main').innerHTML = '<div class="empty">Your plan is empty.<br>Tap the star on any talk in the program to add it here.<br><button type="button" id="toProg">Browse the program</button></div>' + foot();
+    $('main').innerHTML = '<div class="empty">Your plan is empty.<br>Tap the star on any talk in the program to add it here.<br><button type="button" id="toProg">Browse the program</button></div><p class="absnote" id="syncline" style="margin-top:12px">'+esc(syncText())+'</p><details class="tools" open style="margin-top:6px"><summary>Restore from a backup code</summary><p class="absnote">Paste a backup code you copied earlier, then tap Restore.</p><div class="row"><input type="search" id="restoreIn" placeholder="Paste a backup code here" aria-label="Backup code"><button type="button" class="mini" id="restoreBtn">Restore</button></div><p class="absnote" id="restoreMsg"></p></details>' + foot();
     return;
   }
   let nConf = 0; mine.forEach(i => { if (conflictsFor(i,mine).length) nConf++; });
