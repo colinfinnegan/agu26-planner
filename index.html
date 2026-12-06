@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AGU26 planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{
+  --bg:#eef1f0; --surface:#ffffff; --ink:#15262c; --muted:#58696e; --line:#d5dcdb;
+  --accent:#0e6b66; --accent-ink:#ffffff; --lab:#8c1515; --flare:#b8400c; --warn:#a15a06;
+  --chip:#e1e8e7; --now:#0e6b66; --postbg:#e8f0f3;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1b1f; --surface:#172a2f; --ink:#e8efee; --muted:#9bacb0; --line:#2b3f45;
+    --accent:#52c7bb; --accent-ink:#0b1a1d; --lab:#ff9494; --flare:#ff9d62; --warn:#f2b45a;
+    --chip:#21353b; --now:#52c7bb; --postbg:#1b303a; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1b1f; --surface:#172a2f; --ink:#e8efee; --muted:#9bacb0; --line:#2b3f45;
+  --accent:#52c7bb; --accent-ink:#0b1a1d; --lab:#ff9494; --flare:#ff9d62; --warn:#f2b45a;
+  --chip:#21353b; --now:#52c7bb; --postbg:#1b303a; color-scheme:dark;
+}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 150px);-webkit-text-size-adjust:100%}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.4 "Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:30}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:12px;padding:10px 14px 6px}
+.brand{flex:1;min-width:0}
+.brand h1{margin:0;font-size:20px;line-height:1.1;font-weight:700;letter-spacing:.01em}
+.brand p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.seg{display:inline-flex;background:var(--chip);border-radius:10px;padding:3px}
+.seg button{border:0;background:transparent;padding:8px 14px;border-radius:8px;min-height:40px;font-weight:700;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.days{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:4px 14px 8px}
+.day{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:6px 2px 5px;min-height:52px;text-align:center;line-height:1.15}
+.day b{display:block;font-size:15px}
+.day span{font-size:12px;color:var(--muted)}
+.day[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.day[aria-pressed="true"] span{color:inherit;opacity:.85}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:0 14px 10px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 13px;min-height:40px;font-size:14px;white-space:nowrap}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.lab[aria-pressed="true"]{background:var(--lab);border-color:var(--lab);color:var(--surface)}
+
+main{padding:10px 14px 70px;max-width:760px;margin:0 auto}
+.tools{margin:2px 0 10px;font-size:14px}
+.tools summary{cursor:pointer;color:var(--muted);padding:8px 0;min-height:40px}
+.tools .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:4px 0 8px}
+.tools input[type=search]{flex:1 1 200px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:0 12px;font:inherit}
+.tools .mini{border:1px solid var(--line);background:var(--surface);border-radius:10px;min-height:44px;padding:0 14px}
+.tools .mini[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.summary{font-size:14px;color:var(--muted);margin:2px 0 8px}
+
+.group{display:grid;grid-template-columns:58px minmax(0,1fr);column-gap:10px;margin:0 0 16px}
+.rail{position:relative;padding-top:12px;font-variant-numeric:tabular-nums}
+.rail b{display:block;font-size:17px;line-height:1.1}
+.rail span{font-size:12px;color:var(--muted)}
+.rail .nowtag{display:inline-block;margin-top:4px;background:var(--now);color:var(--accent-ink);font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px}
+.list{display:flex;flex-direction:column;gap:8px}
+.room{font-size:13px;color:var(--muted);margin:2px 0 -2px}
+.card{position:relative;min-width:0;overflow-wrap:anywhere;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 56px 11px 12px}
+.card.labcard{border-left:6px solid var(--lab)}
+.card.nowcard{outline:2px solid var(--now);outline-offset:0}
+.card h3{margin:0 0 5px;font-size:16px;line-height:1.28;font-weight:700}
+.meta{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:14px;color:var(--muted)}
+.meta .who{color:var(--ink);font-weight:700}
+.badges{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
+.badge{font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;background:var(--chip);color:var(--ink)}
+.badge.lab{background:var(--lab);color:var(--surface)}
+.badge.flare{background:var(--flare);color:var(--surface)}
+.badge.paper{background:var(--accent);color:var(--accent-ink)}
+.badge.sess{border:1px solid var(--line);background:transparent}
+.badge.oral{background:var(--ink);color:var(--bg);letter-spacing:.02em}
+.badge.poster{background:transparent;color:var(--ink);border:1.5px dashed var(--muted);padding:0 6px}
+.card.posterc{background:var(--postbg);border-style:dashed}
+.card.posterc.labcard{border-left-style:solid}
+.chip.fmt{font-weight:700}
+.fmtbar{display:flex;gap:8px;align-items:center;padding:0 14px 8px}
+.seg2{display:flex;flex:1;min-width:0;background:var(--chip);border-radius:10px;padding:3px}
+.seg2 button{flex:1;border:0;background:transparent;border-radius:8px;min-height:40px;font-weight:700;color:var(--muted);padding:0 6px}
+.seg2 button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.fmtbar .chip{flex:none}
+.clabel{flex:none;align-self:center;font-size:13px;font-weight:700;color:var(--muted);padding-right:2px}
+.rail .fmtlabel{display:inline-block;margin-top:3px;font-weight:700;color:var(--ink)}
+.links{margin-top:6px;font-size:14px}
+.links summary{cursor:pointer;color:var(--accent);min-height:36px;display:flex;align-items:center}
+.urlrow{display:flex;gap:8px;margin:2px 0 8px}
+.abs{margin:4px 0 6px;font-size:14.5px;line-height:1.45;color:var(--ink)}
+.absnote{margin:0 0 10px;font-size:12.5px;color:var(--muted)}
+.urlbox{flex:1;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:13px ui-monospace,Menlo,Consolas,monospace;padding:0 10px}
+.copybtn{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--accent);color:var(--accent-ink);font-weight:700}
+.links a{color:var(--accent);text-underline-offset:3px}
+.star{position:absolute;top:4px;right:4px;width:48px;height:48px;border:0;background:transparent;border-radius:12px;display:grid;place-items:center}
+.star svg{width:26px;height:26px;fill:none;stroke:var(--muted);stroke-width:1.8}
+.star[aria-pressed="true"] svg{fill:var(--accent);stroke:var(--accent)}
+.warn{margin-top:8px;font-size:13px;color:var(--warn);font-weight:700}
+.badge.conflict{background:var(--warn);color:var(--surface)}
+.card.conflictcard{border-color:var(--warn)}
+.card.conflictcard.posterc{border-style:dashed}
+.card.conflictcard.labcard{border-left-color:var(--lab)}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:22px 16px;text-align:center;color:var(--muted)}
+.empty button{margin-top:10px;border:1px solid var(--line);background:var(--bg);border-radius:10px;min-height:44px;padding:0 16px}
+.dayhead{font-size:15px;font-weight:700;margin:18px 0 8px}
+.plantext{width:100%;min-height:150px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:10px}
+.foot{margin:22px 0 0;font-size:13px;color:var(--muted)}
+.fab{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:25;border:0;background:var(--ink);color:var(--bg);border-radius:999px;min-height:48px;padding:0 18px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+
+.pv{margin:0 0 12px}
+.pv .seg2{max-width:260px}
+.cdays{display:flex;gap:6px;margin:0 0 12px;overflow-x:auto;scrollbar-width:none}
+.cdays::-webkit-scrollbar{display:none}
+.cday{flex:none;border:1px solid var(--line);background:var(--surface);border-radius:10px;min-height:48px;padding:4px 12px;text-align:center;line-height:1.15}
+.cday b{display:block;font-size:15px}.cday span{font-size:12px;color:var(--muted)}
+.cday[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.cday[aria-pressed="true"] span{color:inherit;opacity:.85}
+.cal{position:relative;margin-left:46px;margin-top:4px}
+.hl{position:absolute;left:-46px;right:0;border-top:1px solid var(--line);height:0}
+.hl span{position:absolute;left:0;top:-9px;width:40px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;background:var(--bg);padding-right:4px}
+.ev{position:absolute;overflow:hidden;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:3px 6px;text-align:left;font:inherit;color:var(--ink);line-height:1.2;cursor:pointer}
+.ev.lab{border-left-color:var(--lab)}
+.ev.conf{border-color:var(--warn);box-shadow:0 0 0 1px var(--warn)}
+.ev .et{display:block;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ev .en{display:block;font-size:12.5px;font-weight:700;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.ev.short .en{-webkit-line-clamp:1}
+.gp{position:absolute;left:-46px;right:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted);background:repeating-linear-gradient(135deg,transparent 0 6px,var(--chip) 6px 8px)}
+.gp span{background:var(--bg);padding:0 8px;border-radius:6px}
+.pz{position:absolute;overflow:hidden;background:var(--postbg);border:1.5px dashed var(--muted);border-radius:8px;padding:4px 6px}
+.pz h4{margin:0 0 4px;font-size:12px;color:var(--muted);font-weight:700}
+.pz button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:3px 0;font-size:12.5px;line-height:1.25;color:var(--ink);border-top:1px solid var(--line)}
+.pz button:first-of-type{border-top:0}
+.pz button b{display:block;font-size:11px;color:var(--muted)}
+.nowline{position:absolute;left:-46px;right:0;border-top:2px solid var(--now);z-index:3}
+.nowline::before{content:"";position:absolute;left:36px;top:-5px;width:8px;height:8px;border-radius:50%;background:var(--now)}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--surface);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));box-shadow:0 -4px 16px rgba(0,0,0,.25);max-height:60%;overflow:auto}
+.sheet h3{margin:0 0 4px;font-size:16px;line-height:1.28}
+.sheet .meta{margin-bottom:10px}
+.sheet .row2{display:flex;gap:8px}
+.sheet .row2 button{flex:1;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:700}
+.sheet .row2 button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+@media (prefers-reduced-motion:no-preference){.card{transition:border-color .15s}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <div class="brand"><h1>AGU26 planner</h1><p id="sub">Moscone, Dec 7–11. Times are Pacific.</p></div>
+    <div class="seg" role="group" aria-label="View">
+      <button id="vProg" aria-pressed="true">Program</button>
+      <button id="vPlan" aria-pressed="false">My plan</button>
+    </div>
+  </div>
+  <div class="days" id="days" role="group" aria-label="Day"></div>
+  <div class="fmtbar" id="fmtbar"></div>
+  <div class="chips" id="chips" role="group" aria-label="Topic filters"></div>
+</header>
+<main id="main"></main>
+<button class="fab" id="nowBtn" type="button">Jump to now</button>
+
+<script>
+const RAW = `B11J-2380|07|08:30|12:00|PH|Karl B Haase|Analysis of Time Series Measurements of Methane Leak Rates from Orphan Wells|OW
+B11J-2394|07|08:30|12:00|PH|Paola Bianco Prado|An overview of the current state of literature, environmental risks, and opportunities of offshore non-producing oil and gas wells|OW
+B11J-2382|07|08:30|12:00|PH|Colton Goodrich|Orphaned and Abandoned Well Detection Through Airborne Lidar and Deep Learning.|OW
+B11J-2376|07|08:30|12:00|PH|James Williams|Methane emissions intensity mapping from space reveals outsized emissions impact from marginal oil and gas production in the U.S.|OW
+B11J-2392|07|08:30|12:00|PH|Jade Boutot|Finding and Characterizing Undocumented Orphaned Oil and Gas Wells in Pennsylvania|OW
+B11J-2384|07|08:30|12:00|PH|Yuanrui Zhu|Examining the influence of heavily right-skewed distributions for hydrocarbon loss from components in the oil and gas sector: Orphaned wells as a case study|OW
+B11J-2390|07|08:30|12:00|PH|William Hoyt Thomas|The Effects of Excavation and Venting of a Non-Producing Oil and Gas Well on Methane and Volatile Organic Compound Migration and Emissions: A Case Study in Pennsylvania|OW
+B11J-2388|07|08:30|12:00|PH|Helen Kenion|Quantifying Methane Emissions from Marginal Wells in Western Pennsylvania|OW
+B11J-2386|07|08:30|12:00|PH|Mary Angelique Demetillo|The Fate of Urban Oil and Gas Well Emissions in Los Angeles: An Inventory and WRF-Chem Modeling Approach|WB
+B11J-2396|07|08:30|12:00|PH|Gloria Ding|Identification and Measurements of Non-Producing Oil and Gas Wells on First Nations Lands in Alberta, Canada|W
+A11G-02|07|08:50|09:00|3002 W|Genevieve Plant|US urban methane emissions from 48 cities over six years using TROPOMI data|B
+A11G-08|07|09:50|10:00|3002 W|Bijay Sharma|Measurements of Quiescent Methane Leaks in California Multifamily Buildings|B
+A12C-01|07|10:30|10:45|3003 W|Roisin Commane|Common sources of methane and formaldehyde in a coastal megacity|B
+B12B-07|07|11:30|11:40|3007 W|Pranjal Dwivedi|Pyrogenic carbon persists for millennia and does not become more vulnerable with age across soil orders.|EN
+GH13E-3161|07|14:15|17:45|PH|Qining Chen|Sources of Spatial and Temporal Variability in Oil and Gas Methane and Ozone-Precursor Emissions|OW
+GH13E-3157|07|14:15|17:45|PH|Jasmine Lee|Health Risks of Midstream Methane Super-Emitters: New Evidence from the Methane Risk Map|OB
+GH13E-3167|07|14:15|17:45|PH|Sameeha Hossain|Expanding the Methane Risk Map Internationally: Gas Composition Data Gaps, Air Quality Impact, and Human Health Risk Assessment|BZ
+B13C-2295|07|14:15|17:45|PH|Chandra Rai|Rethinking Soil Labile Carbon: Pyrogenic Contributions to the Particulate Organic Pool in Fire-Prone Savannas|EN
+B13C-2289|07|14:15|17:45|PH|Mengmeng Luo|Newly Formed Pyrogenic Carbon Remains in Topsoil and Becomes Less Mineralizable over One Year Following Prescribed Fire|EN
+A13R-0281|07|14:15|17:45|PH|Manish Soni|A State-specific Assessment of Fossil Fueled Building Sector Contributions to PM2.5, O3 and NO2 across the U.S.: A CMAQ/DDM-3D Sensitivity Analysis|B
+A13CC-0729|07|14:15|17:45|PH|Kelvin Hamilton Bates|Measurements of Volatile Organic Compounds and Aerosols from Cooking during the CLEAN Home Indoor Field Campaign|B
+GH13E-3159|07|14:15|17:45|PH|Jonathan Gallardo Betancourt|Impact of Episodic Emissions from Oil and Gas Sources on Ozone Formation in the Permian Basin|FO
+A13CC-0721|07|14:15|17:45|PH|Tie Zheng|Energy-Normalized, Size-Resolved Ultrafine Particle Emission Factors from Residential Gas-Stove Combustion|LB
+A13AA-0669|07|14:15|17:45|PH|Samea Derrick|Quantifying NO2 Exposure from Gas and Electric Cooking Across Three Climate Regions|LB
+A13K-07|07|15:22|15:33|3000 W|Milan Patel|Advancing Methods for Methane Emission Inventory Development for the Global Fuel Exploitation Inventory (GFEI) Using Satellite Observations|FO
+A13K-08|07|15:33|15:44|3000 W|Deborah Gordon|Advancing Data-to-Action: Merging Top-down and Bottom-up Emissions from Oil and Gas Systems|FOW
+A14H-05|07|16:55|17:05|3000 W|Drew R Gentner|Real-World Observations of Volatile Organic Compound Emissions from Distributed Natural Gas Combustion|OB
+A21T-0708|08|08:30|12:00|PH|David Richard Lyon|U.S. Oil and Gas Industry Methane Emissions: Tracking Changes from 2015 to 2025|O
+A21D-0080|08|08:30|12:00|PH|Julia Yuan|Investigating variability and uncertainty in upstream methane emissions intensity estimates of Western Canadian oil and gas production|O
+A21D-0072|08|08:30|12:00|PH|Evan D. Sherwin|Toward cross-method convergence in oil and gas methane inventories|O
+A21D-0058|08|08:30|12:00|PH|Bradley Conrad|Intensities of methane super-emitters in the global oil and gas sector from multi-scale satellite observations|OW
+A21D-0062|08|08:30|12:00|PH|Alfiya Nikolaeva|From Satellite Detections to Measurement-Informed Inventories: Uncertainty-Aware, Multi-Satellite Methane Intelligence for Oil and Gas Supply Chains|O
+A21D-0060|08|08:30|12:00|PH|James D. East|Annual mean methane emissions from individual oil-gas point sources worldwide inferred from multi-satellite plume-imaging observations|O
+A21D-0066|08|08:30|12:00|PH|Raha Helali Esfahani|Quantifying Frequency of Intermittent Emission Events at Oil and Gas Facilities That Are Consistent with the Ergodic Hypothesis|O
+A21D-0076|08|08:30|12:00|PH|Abdulahi Raji|From Aerial Snapshots to Annual Inventories: A Source-Level Bayesian Framework for Measurement-Informed Inventory at Midstream Natural Gas Compressor Stations|O
+A21D-0088|08|08:30|12:00|PH|Gabrielle B Dreyfus|Reducing Methane Emissions Along Global Natural Gas Supply Chain through Import Standards|O
+A21D-0086|08|08:30|12:00|PH|Bristol Powell|Methane Emissions Index: case studies from a global data product for the oil and gas sector|O
+B21C-01|08|08:30|08:40|3011 W|Dr. Xiangyu Liu|GMB-Lake: A Coordinated Assessment of Global Lake and Reservoir Methane Emissions Across Waterbody Sizes|N
+A21R-0574|08|08:30|12:00|PH|David Lowry|Significant Underestimations in UK Suburban Methane Emissions Identified for Waste and Gas Distribution Sectors|B
+A21R-0590|08|08:30|12:00|PH|Yuwei Zhao|Methane Mitigation Policies for Urban Areas Should Focus on Incomplete Combustion|B
+A21R-0566|08|08:30|12:00|PH|Raghav Dhall|Characterizing Natural Gas Boiler Emissions in New York City|OB
+A21D-0082|08|08:30|12:00|PH|Huy Tran|Refined Emissions Estimates from Oil and Gas Supply Chain in the United States for Air Quality and Health Impact Analyses|FO
+A21D-0078|08|08:30|12:00|PH|Sewar Jennifer Almasalha|Quantifying Unintended Emissions Through Risk-Based Frameworks: A Case Study on Flaring|FO
+A21S-0662|08|08:30|12:00|PH|Kaiya Weatherby|MethaneSAT Observations Reveal Emissions-driven Oil and Gas Methane Intensity Differences Across the Amu Darya Basin in Turkmenistan and Uzbekistan|FO
+A21D-0074|08|08:30|12:00|PH|Joshua Romo|Estimating Regional Compressor Station Emissions with Aerial Measurement, Simulation, and Machine Learning|LO
+A21T-0706|08|08:30|12:00|PH|Xinyu Dou|A near-real-time global fossil monthly methane emissions inventory reveals gaps in reported inventories|L
+B21L-2390|08|08:30|12:00|PH|Luana Krebs|Isotopic characterization of methane emissions from a seasonally flooded forest in the Brazilian Amazon|LN
+B21C-02|08|08:40|08:50|3011 W|Michael Nathaniel Dyonisius|Atmospheric Δ14CH4 constraints on fossil methane emissions|
+B21C-03|08|08:50|09:00|3011 W|Lauren Schmeisser|Closing the Gap: Emissions Intelligence for Oil and Gas Methane|FOW
+B21C-05|08|09:00|09:10|3011 W|Sparkle L Malone|Ecosystem-scale Observations Reveal Widespread Methane Emissions from Upland Terrestrial Ecosystems: Implications for the Global Methane Budget|
+B21C-06|08|09:10|09:20|3011 W|Shushi Peng|Observation-constrained Sensitivities of Arctic Methane Emissions to Warming|
+B21C-07|08|09:20|09:30|3011 W|Hanyu Liu|Atmospheric Observations Reveal Alaskan Wetland Methane Fluxes Are Up to Threefold Higher Than Process-Based Model Estimates|N
+GC21D-06|08|09:25|09:35|2008 W|Philippe Roberge|Redwood Resprouting: Extraordinary Resilience and Recovery Following High Severity Wildfire in Sequoia sempervirens|L
+B21C-08|08|09:30|09:40|3011 W|Robert Parker|Emulating the JULES Land Surface Model and Attributing the Drivers of Tropical Wetland Methane Emissions Over Africa|N
+B21C-04|08|09:40|09:50|3011 W|Alexander J Turner|Catching Pac-Man: using isotopes and emulators to constrain OH|N
+B23L-2423|08|14:15|17:45|PH|Mark Omara|Satellite-derived Data Reveal Wide Differences in Global Oil and Gas Methane Emissions|O
+A23G-01|08|14:15|14:25|3006 W|Roisin Commane|Identifying and quantifying the missing sources of methane in cities|B
+B23L-2433|08|14:15|17:45|PH|Jonathan Gewirtzman|Hurricane-induced mortality amplifies mangrove methane emissions and switches ecosystems from radiative sink to source|LN
+GC23I-0795|08|14:15|17:45|PH|Philippe Roberge|Alpha Earth Embeddings for Post-Fire Reforestation: Predicting Replanted Species Survival Across Megafires|LN
+B23N-2489|08|14:15|17:45|PH|Rafael Stern|Methane Emissions Peak With Rising Floodwaters: First Eddy Covariance Record from a Central Amazonian Várzea Forest|LN
+A23G-02|08|14:25|14:35|3006 W|Sebastian Ibarra|Methane emission characterization and quantification of natural gas appliances, piping, and exhaust vents across Canada|OB
+A23G-03|08|14:35|14:45|3006 W|Paweł Jagoda|From City Screening to Site Quantification: The NiMERP Urban Methane Campaign in Nigeria|B
+A24H-01|08|16:15|16:30|3022 W|Andrew Martin|Rapid Source Attribution and Emergency Response Using a Mobile Air Quality Laboratory: A Natural Gas Leak Case Study in Colorado|OB
+A24J-02|08|16:25|16:35|3006 W|Tai-Long He|Near-real-time monitoring system for global oil and gas methane emissions using TROPOMI satellite observations|O
+A24J-03|08|16:35|16:45|3006 W|Dylan Jervis|Detection-Probability-Aware Estimation of Facility-Level Annual Methane Emissions in the Permian Basin from GHGSat Observations|OW
+B24E-03|08|16:36|16:46|3020 W|Euan G Nisbet|Atmospheric methane – isotopic evidence suggests strengthening methane emissions from natural systems.|N
+A24J-04|08|16:45|16:55|3006 W|Callan Okenberg|Contextualizing Publicly Available Methane Satellite Detections in the Appalachian Basin|O
+GH24A-04|08|16:50|17:05|301-302 S|Jia Jiang|Methane Risk Map: Estimating the Acute Health Risks of Nearly 1,500 Oil and Gas Methane Super-Emitter Emissions Events|OB
+A24H-06|08|17:15|17:25|3022 W|John C Lin|Methane and VOC Source Characterization Using Hydrocarbon Ratios from Mobile Measurements|BZ
+GH24A-06|08|17:15|17:25|301-302 S|Metta Nicholson|The Impacts of Open Waste Burning Policies on Landfill and Dump Site Fires in South and Southeast Asia|L
+GH31C-2648|09|08:30|12:00|PH|Pu Hong|Methane Challenges and Carbon Sequestration Opportunities: A New Paradigm for Shale Gas in China|OW
+B31K-1920|09|08:30|12:00|PH|Nicole Lucha|Leakage and Combustion Emissions from a ~10% Hydrogen-Blended Synthetic Natural Gas Utility System, O'ahu, HI|LO
+B31I-1860|09|08:30|12:00|PH|Jack Lamb|Seasonal changes in tree stem methane emissions in an Amazonian flooded forest|LN
+A33P-0321|09|14:15|17:45|PH|Shannon N Stokes|Gridded Measurement Based Methane Emissions Inventory for Appalachian Basin (Marcellus-Utica)|O
+A33P-0299|09|14:15|17:45|PH|Anthony Himmelberger|Contrasting Oil and Gas Methane Emission Intensities Across Algeria's Major Production Basins Derived Using MethaneSAT Data|O
+A33P-0329|09|14:15|17:45|PH|Zachary Mailhot|Quantifying Methane Emissions from Orphan Oil and Gas Wells in Canada|OW
+A33P-0327|09|14:15|17:45|PH|Paola Bianco Prado|Assessing the temporal variability in methane emissions and geochemical markers from non-producing oil and gas wells in Canada|OW
+A33P-0325|09|14:15|17:45|PH|Jade Boutot|Mobile methane measurements in the oil and gas sector of the Middle East|OW
+A33P-0323|09|14:15|17:45|PH|Busra Abdulkadiroglu|Long-term continuous monitoring of methane at gathering and compression sites in the Permian Basin|O
+A33P-VR9495|09|14:15|17:45|PH|Lulu Si|Attributing Methane Emissions to Flaring Behavior Using Multi-Scale Satellite Observations|FO
+B33E-04|09|14:50|15:00|3008 W|Hao Xie|Stable Nitrogen Isotopes Reveal Contrasting Nitrogen Cycling Regimes Across Tropical Forest Soils in Singapore|N
+B33E-05|09|15:00|15:10|3008 W|Prof. Mikk Espenberg, PhD|Towards modelling microbial processes across the soil-plant-atmosphere continuum in tropical peatland forests|N
+B33E-06|09|15:10|15:20|3008 W|Patrick Namulisa|Stem CO₂ efflux, radial growth, and growth–respiration coupling in a central Congo Basin lowland forest|N
+B33E-07|09|15:20|15:30|3008 W|Luan Cordeiro|Cumulative Rainfall Modulates Nighttime Ecosystem Respiration Across Amazon Forests|LN
+A33F-08|09|15:30|15:40|3001 W|Steven C Wofsy|METHANESAT Global Dataset|
+A34F-01|09|16:17|16:31|3000 W|Michael Link|What Is the Chemical Composition of Residential Building Smoke? Insights from Fuel-Scaling Experiments and Current Analytical Challenges|B
+A34G-02|09|16:30|16:40|3001 W|Ao Chen|Intensity of U.S. Oil and Gas Methane Emissions Continued to Decline During 2019--2024 with Little Indication of Federal Policy Impact|
+GC34E-04|09|17:00|17:15|2016 W|Cara Scalpone|Building Heating Emissions Contribution to Wintertime Urban Air Pollution|B
+GC41L-0462|10|08:30|12:00|PH|Meiyu Guo|Methane Challenges and Carbon Sequestration Opportunities in China’s Shale Gas Development|OW
+GC41M-0476|10|08:30|12:00|PH|Abdulmuiz Adekomi|AI-Driven Attribution of Methane Emission Plumes to Causal Mechanisms in Oil and Gas Supply Chains|OW
+GC41M-0486|10|08:30|12:00|PH|Alan Strayer|High Resolution Tracing of Delivered Greenhouse Gas Emissions Intensity to Natural Gas Power Plants That Serve Data Centers in Virginia|O
+GC41O-0552|10|08:30|12:00|PH|Max Kessler|Design and Process Optimization of a Chlorine-Radical Reactor for Methane Mitigation|L
+A41H-01|10|08:35|08:40|1 S|Zhichao Chen|Source Attribution of Seasonal Variations in Light Alkane Emissions from Oil and Gas Operations in the Permian Basin|O
+A41H-02|10|08:40|08:45|1 S|Kaia Thomas|Understanding Drivers of Oil and Gas Methane Emissions Variability in the Marcellus Shale|OW
+A41H-03|10|08:45|08:50|1 S|Zhongju Li|Well Records and Production Dynamics Likely Identify High Methane Emitters Among Half a Million US Marginal Oil and Gas Wells|OW
+A41H-04|10|08:50|08:55|1 S|Gloria Ding|Multi-Scale Detection and Quantification of Methane Emissions from Non-Producing Oil and Gas Wells in Alberta|OW
+A41H-05|10|08:55|09:00|1 S|Luke Dubey|A New Global Flare Tracker and the First Country-Level Estimates of Routine Flaring: 2025 Results and Implications for Methane Inventories|FO
+GC43O-0591|10|14:15|17:45|PH|Kathleen M Smits|Operational Factors Governing Mobile Survey Performance for Belowground Natural Gas Pipeline Leaks|O
+GC43O-0589|10|14:15|17:45|PH|Katlyn MacKay|MethaneSAT data analysis of oil and gas methane emissions from California’s San Joaquin basin|O
+GC43O-0599|10|14:15|17:45|PH|Michito Shimo|A Novel Multiple-Flowrate Dilution Method for Methane Emission Quantification: Application to an Abandoned Petroleum Well|OW
+GC43O-0581|10|14:15|17:45|PH|Ben Lyke|Assessment of oil and gas Methane Emissions and Intensities from the Neuquen Basin in Argentina using MethaneSAT data|OW
+GC43O-0579|10|14:15|17:45|PH|Llewnosuke Priimak|Are Offshore Methane Emission Rates Wrong? Assessing the Uncertainty of Atmospheric Inversion Techniques to Quantify Methane Emission from Offshore Oil and Gas Platforms|O
+GH43B-3101|10|14:15|17:45|PH|Brian Sousa|Comparing the Health Impacts of Residential and Commercial Building Electrification Pathways Across United States Grid Regions|B
+A43N-0109|10|14:15|17:45|PH|Evelyn Girardi|Characterization of Indoor and Outdoor Concentrations of Total Volatile Organic Compounds (TVOC) in New York State Neighborhoods|BZ
+GC43E-02|10|14:25|14:35|2014 W|Katherine Howell|The role of concentrated methane emission sources in global urban areas|B
+GC44F-01|10|16:15|16:25|2001 W|Jesse H Kroll|Major knowledge gaps in predicting the efficacy and impacts of atmospheric methane removal by iron salt aerosol injection|
+GC44F-02|10|16:25|16:35|2001 W|Yu Yao|Disentangling CO Model Bias from Missing Chlorine Chemistry in the North Atlantic Methane Sink|
+GC44F-03|10|16:35|16:45|2001 W|Jin Yan|Chlorine Production from Photocatalysis of Iron Chloride as a Potential Methane Sink|
+GC44F-04|10|16:45|16:55|2001 W|Yannai Kashtan|Methane Removal Efficiency and Air Quality Impacts of Iron Salt Aerosols Depend on Chlorine Emissions and Modeling Resolution|L
+GC44F-05|10|16:55|17:05|2001 W|Seamus Frey|Identifying Chlorine Radical Oxidation Tracers of Dimethyl Sulfide (DMS) to Improve Constraints on the Atmospheric Chlorine Sink|
+GC44F-06|10|17:05|17:15|2001 W|Jonathan Gewirtzman|Assessing methane uptake by tree surfaces: evidence, mechanisms, and approaches|LN
+GC44F-07|10|17:15|17:25|2001 W|Max Kessler|Characterizing and Mitigating Wastewater Methane Emissions in the San Francisco Bay Area|L
+GC44F-08|10|17:25|17:35|2001 W|Prof. Celina M Scott-Buechler, PhD, JD, MS|Governing open-system climate interventions: atmospheric methane removal as an emerging test case|
+GH51B-VR8819|11|08:30|12:00|PH|Sumaiya Parvin Kaniz|Using Transfer Learning to Correct Roadside Overestimation in Vehicle-Based Air Pollution Measurements|L
+GC51N-0972|11|08:30|12:00|PH|Leona Neftaliem|Urban Tree Canopy, Sense of Place, and Migration Intentions in Climate-Vulnerable U.S. Cities|LBN
+B51F-1716|11|08:30|12:00|PH|Hella van Asperen|Seasonal and Diurnal Variability of Dissolved CH₄ Concentrations and Diffusive CH₄ Fluxes in an Amazon Várzea Floodplain|LN
+B51A-02|11|08:40|08:50|3011 W|Chenchen Ding|FLUXNET-CH4 V2: data processing pipeline, and preliminary results|L
+B51A-04|11|09:00|09:10|3011 W|Himari Honda|Machine-Learning Upscaling of Monthly Methane Fluxes across the Boreal-Arctic Wetlands|N
+B51A-05|11|09:10|09:20|3011 W|Kelsey T Foster|Regional sensitivities of CO2 and CH4 fluxes to air temperature and soil moisture anomalies in Arctic-boreal North America|N
+GH52B-01|11|10:30|10:40|301-302 S|Jonathan Buonocore|Higher-Resolution Baseline Mortality Data and Fuller Representation of Asthma Disease Pathway Substantially Raises Estimated Health Burden from Fossil Fuel Use in US Buildings|LB
+B52A-01|11|10:30|10:40|3011 W|John M Melack|Regional Methane Emissions from Amazon Floodplains: Challenges and Progress|LN
+GC52C-02|11|10:45|11:00|2002 W|Kyle Daun|Evaluation of Fixed Sensor Monitoring for Methane Emissions from Controlled Tanks|O
+B52A-03|11|10:50|11:00|3011 W|Alexandra Hedgpeth|Seasonal Dynamics of Methane Ebullition and Ecosystem Water Fluxes in a Flooded Amazon Forest|LN
+GC52C-03|11|11:00|11:15|2002 W|Saahil Gupta|Integration, not reconciliation: Building a comprehensive upstream methane emissions inventory by integrating bottom-up estimates and aerial measurements|OB
+B52A-04|11|11:00|11:10|3011 W|Longlong Ma|Water table depth modulates the temperature dependencies of wetland net carbon budget fluxes|N
+GH52B-05|11|11:10|11:20|301-302 S|Arjun Pillai Hausner|Environmental and Health Consequences of Restaurant Cuisine|B
+B52A-06|11|11:20|11:30|3011 W|Clarice R Perryman|Towards a methane-centric classification of tropical wetlands|N
+GC52C-05|11|11:30|11:45|2002 W|Joshua Simon Benmergui|Short-term Temporal Variability in Oil and Gas Methane Emissions from Repeated MethaneAIR and MethaneSAT Observations|ON
+B31K-1922|09|08:30|12:00|PH|Eric Lebel|Quantification of Hydrogen (H2) Emissions from a Transit Bus Fueling Station|
+B31K-1926|09|08:30|12:00|PH|Ceres Woolley Maisch|Quantification of site level H2 emissions from the hydrogen mobility sector|
+B31K-1930|09|08:30|12:00|PH|Niklas Lariviere|Measurements of Facility-Level Hydrogen Emissions from Hydrogen Production Facilities in the United States and Europe|
+A33P-0337|09|14:15|17:45|PH|Kristian Daniel Hajny|The Drive to Limit Natural Gas Leaks: Trends in Advanced Mobile Leak Detection|B
+H42C-04|10|11:02|11:12|3014 W|J R R Navodi Jayarathne, PhD|Impact of Backfill Material Properties on Subsurface Natural Gas Migration and Mitigation Following Pipeline Leaks|B
+A21T-0700|08|08:30|12:00|PH|Doaa Allabadi|A Bayesian Framework for Estimation of Global Building Greenhouse Gas Emissions|B
+GH24B-04|08|16:35|16:40|1 S|Isha Shah|Machine Learning-Based Cooking Activity Recognition Algorithm using a Low-Cost IoT System for Indoor Air Quality Studies|B
+A14H-06|07|17:05|17:15|3000 W|Dr. Chenyang Bi, PhD|Drywall as an Indoor Reservoir for Wildfire Smoke VOCs: Effects of Paint Layer and Porosity|
+A14H-07|07|17:15|17:25|3000 W|Youn Soo Jung|Indoor Air Pollutant Mixtures Are Associated with Plasma Metabolome and Blood Xenobiotic Signatures in Community Residents|
+A43N-0125|10|14:15|17:45|PH|Yuanfeng Cui|Bayesian Source Localization and Quantification of Hydrogen Emissions in Complex Environments|
+A24J-01|08|16:15|16:25|3006 W|Ritesh Gautam|Methane Emission Insights from MethaneSAT (2024-2025)|O
+A24J-05|08|16:55|17:05|3006 W|Kelly O'Neill|All tangled up: techniques for better apportionment of merged point source emissions|O
+A21D-0068|08|08:30|12:00|PH|Shuting Yang|When Ergodicity Fails: Value of Operational Data in Developing Accurate Measurement Informed Methane Emission Inventory|O
+A21S-0628|08|08:30|12:00|PH|Aishwarya Raman|Methane Point-Source Emissions from EMIT and GHGSat: Comparing Enhancements and Emission Rates Across Platforms|O
+A21S-0624|08|08:30|12:00|PH|Raia Ottenheimer|A Random Forest Approach to QA/QC Automated Methane Plume Detections from MethaneSAT|O
+A13A-07|07|15:21|15:31|3002 W|Ehsan Kharazmi|Site-scale, three-dimensional wind fields for operational methane monitoring at oil and gas sites through integrating physics-based simulations, field observations, and scientific machine learning|O
+NS43B-1699|10|14:15|17:45|PH|Jiannan Wang|Beyond Detection: Multi-Altitude UAV Magnetometry for Casing Geometry and Condition Screening at Legacy Wells|OW
+A13E-04|07|15:00|15:15|3004 W|Daniel Cusworth|Building automated satellite methane plume workflows in practice|
+A33F-05|09|15:00|15:10|3001 W|Daniel Cusworth|Expansion of the Carbon Mapper tiered observing system|
+U21D-2872|08|08:30|12:00|PH|Daniel Cusworth|Supporting voluntary and regulatory methane mitigation programs with satellite remote sensing|
+GH33A-06|09|15:10|15:20|304 S|Javier Gonzalez-Rocha|Characterizing Farmworker Smoke Exposure During Prescribed Fires Using a Dense Community Air Quality Sensor Network|
+A21S-0622|08|08:30|12:00|PH|Taylor Adams|Meteorological Controls on Satellite Methane Detection and Quantification: Results from the Largest Controlled Release Experiment to Date|
+A21N-0438|08|08:30|12:00|PH|Bradley Conrad|Robust inference of regional methane emissions from multi-platform observations by distributional analysis|
+B31K-1912|09|08:30|12:00|PH|Fangzhou Guo|Agricultural Soils as Dynamic Hydrogen Source and Sink: Paired Subsurface and Surface Measurements by Real-Time Laser Spectroscopy|
+B11D-01|07|08:40|08:50|3009 W|John C Lin|A Carbon Monitoring System for Urban Emissions of CO2 and CH4: Incorporating Advances from Remote Sensing|
+A12G-07|07|11:30|11:40|3002 W|Hannah Daley|What's the Goal? Aircraft-Based Quantification of Urban Greenhouse Gas Emissions During the 2026 FIFA World Cup (SOCCER-AQ)|U
+A12G-06|07|11:20|11:30|3002 W|Steven S Brown|Emissions Quantification from Airborne Surveys of Urban Areas and Oil and Gas Basins during the AiRMAPS Campaigns|U
+A23G-05|08|14:55|15:05|3006 W|Joseph McConkey|Uncertainty of UAV-based Measurements of Site Total Methane Emissions using a Downward Facing Laser Sensor|U
+A24J-06|08|17:05|17:15|3006 W|David T Allen|Digital twins for inferring emission rates from measurements made by instrumented aircraft and drones at onshore oil and gas sites|U
+A24J-07|08|17:15|17:25|3006 W|Simon Festa-Bianchet|Controlled Testing and Field Demonstration of a UAV-based Technique for Quantifying Methane Emissions Using Dual Tracers|U
+A24J-08|08|17:25|17:35|3006 W|Dr. Maral Bayaraa|Repository of Empirical Methane Emissions for Data Integration (REMEDI)|U
+GC52C-01|11|10:30|10:45|2002 W|Christopher Donahue|Drone-Based Gas Mapping LiDAR and Flux Curtain System for Methane Detection and Quantification at Complex Facilities|U
+A21D-0064|08|08:30|12:00|PH|Zhuldyz Darynova|Multi-Sensor Integration Improves Methane Emission Rate Quantification: Insights from a Controlled Release Campaign Across Ground, Airborne, and Satellite Platforms|U
+A21T-0716|08|08:30|12:00|PH|Anna Karion|What can commercial aircraft observations tell us about the carbon cycle and urban emissions?|U
+A13U-0397|07|14:15|17:45|PH|Jalal Norooz Oliaee|Quantifying Point-Source Geologic Methane Seeps in the Outer Mackenzie Delta Using UAV-Based Laser Spectroscopy Sensors|U
+A13P-0227|07|14:15|17:45|PH|Bri Dobson|NH3 emissions from dairies and densely-located agricultural sources: airborne insights from TRANS2Am and FarmFlux|U
+A33P-0333|09|14:15|17:45|PH|Stephanie Jacoby|Characterization of Urban Chemical Emissions during the SOCCER-AQ Campaign|U
+A43N-0111|10|14:15|17:45|PH|Vladislav I Sevostianov|Drone-Based Ammonia Measurements Identify Lofted Emissions Arising from Ammonia Supply Chain Infrastructure|U
+B51F-1726|11|08:30|12:00|PH|Zoë Alexandra Dietrich|Taking Gas Analyzers to New Heights: Drone-Based Greenhouse Gas Measurements of Wetlands|U
+A13BB-0679|07|14:15|17:45|PH|Leif Jahn|Rapid Detection and Quantification of Vapor Intrusion Sites with the Trace Atmospheric Gas Analyzer Mobile Platform|Q
+A13CC-0715|07|14:15|17:45|PH|Michael Link|Contamination and Remediation of Wildland-Urban Interface (WUI) Fire Smoke in the Indoor Environment|Q
+A13CC-0723|07|14:15|17:45|PH|Rebeka Mendelsohn|How Smoke-Exposed Materials Influence Indoor Air Quality: A Longitudinal Firefighter Coat Study|Q
+A13CC-0725|07|14:15|17:45|PH|Alba Carpena|Indoor and Outdoor Air Toxics during Wildfire Smoke in the Northwestern US|Q
+A13CC-0727|07|14:15|17:45|PH|Morgan Selby|Indoor Multiphase Ozonolysis Chemistry Initiates Cl2 Production in an Authentic Office|Q
+A13R-0277|07|14:15|17:45|PH|Mr. Lokesh Yadav|A High-Resolution Bottom-Up Emission Inventory Reveals Underestimated Household Air Pollution and Indoor Exposure Risk in Northeast India|Q
+A13R-0287|07|14:15|17:45|PH|Wenxiao Zhang|Indoor and Outdoor Health Impacts of Cross-regional Pollution under the Updated Air Quality Standard in China|Q
+A21K-0298|08|08:30|12:00|PH|Jack Warren|High-resolution assessment of regional methane emissions over the Southern Arabian Gulf using MethaneSAT|O
+A21S-0680|08|08:30|12:00|PH|Christopher Chan Miller|A Computationally Efficient OSSE for Characterizing and Correcting Aerosol-Induced Biases in MethaneSAT O2-Proxy XCH4 and XCO2 Retrievals|O
+A23A-04|08|14:45|14:55|3003 W|Hendrik Fuchs|Demonstrating the Interoperability of an Indoor and an Outdoor Atmospheric Simulation Chamber in Experiments Studying Hydrocarbon Oxidation|Q
+A33F-04|09|14:50|15:00|3001 W|Jason McKeever|GHGSat Gen 2 instrument for methane point source imaging from satellites and aircraft|O
+A33P-0347|09|14:15|17:45|PH|Emily Otte|Quantifying Contributions to Multi-Decadal Trends in Atmospheric Ethane Using Bayesian Inversions of Surface Observations and GEOS-Chem Modeling|O
+A41C-01|10|08:30|08:45|3004 W|Daniel Blomdahl|Combined Real-time and Speciated VOC Measurements in Louisiana using EC-ToF: Leveraging Multiple Ionization Techniques for Targeted and Non-targeted Quantification of Hazardous Air Pollutants|O
+A41C-07|10|09:35|09:45|3004 W|Meagan Weisner|Cumulative Human Health Risks from VOC and Ozone Exposure Near Multiple Oil and Gas Sites: Organ System and Distance Specific Findings|O
+A41H-06|10|09:00|09:05|1 S|Jiseok KIM|Simultaneous Raman lidar measurements of CH4 and CO2 emissions from Stack Flumes|FO
+A43N-0103|10|14:15|17:45|PH|Yashar Aghaei|Ambient Air Toxics Adjacent to Petroleum Refineries in the South Coast Air Basin: Comparison with an Urban Background Site and Assessment of Spatial and Temporal Patterns, 2020-2022|O
+A43N-0105|10|14:15|17:45|PH|Jochen Stutz|BTEX Monitoring during the decommissioning of a refinery using UCLA’s Optical Tent|O
+A43N-0113|10|14:15|17:45|PH|Sassan Teymouri|Improving Leak Detection Using Time-resolved VOC Fingerprinting|O
+A43N-0115|10|14:15|17:45|PH|Nathan Hoppens|Real-Time Monitoring and Source Attribution of Hazardous Air Pollutants Using Integrated Mass Spectrometry and Geospatial Analysis|O
+A43N-0139|10|14:15|17:45|PH|Amira Yassine|Assessing Hazardous Air Pollutants Exposures and Cumulative Health Risks in Southeastern Louisiana’s Industrial Corridor|O
+B11J-2378|07|08:30|12:00|PH|Catherine Schooley|Using Public Satellite Time Series to Characterize Recovery at End-of-Life Oil and Gas Wells|O
+B11J-2398|07|08:30|12:00|PH|Flora Sun|Identifying renewable energy conversion potential among marginal and non-producing oil and gas wells in Canada|O
+B31K-1916|09|08:30|12:00|PH|Tianyi Sun|Quantifying Hydrogen Losses Across Today's Value Chain: Empirical Measurements of Production, Industrial Use, and Mobility Systems in the United States and Europe|
+B31K-1918|09|08:30|12:00|PH|Elizabeth Lunny|Field-deployable, Fast, Sensitive Hydrogen Monitor|
+B31K-1924|09|08:30|12:00|PH|Yuanfeng Cui|Facility-Level H2 Emissions from Refineries and Chemical Plants|
+ED41C-2620|10|08:30|12:00|PH|Thomas Qin|Measuring the Resolution Limit of Satellite Methane Source Attribution: A Full-Year TROPOMI Test Over the Permian Basin|O
+GC21G-0816|08|08:30|12:00|PH|Raissa Estrela|Quantification and Sectoral Attribution of Methane Super-Emitters in the Arabian Peninsula via EMIT Imaging Spectroscopy|O
+GC23F-02|08|14:25|14:35|2000 W|Chaithra S Ms.|Characterization of Airborne Microplastics (AMPs) in Indoor Environments: A Case Study in a Fiber-Reinforced Plastic Laboratory|Q
+GC23F-04|08|14:45|14:55|2000 W|Yishi Wang|Power Outages as a Modifier of AC-Based PM2.5 Protection During Compound Wildfire-Heat Events|Q
+GC41M-0478|10|08:30|12:00|PH|Julia Yuan|Investigating opportunities to improve greenhouse gas emissions quantification models for estimating oil and gas production emissions|O
+GC41M-0484|10|08:30|12:00|PH|Claire Murphy|Pairing Natural Gas Transmission Pathways to Geographical Sub-domains in Production Regions to Estimate Path Specific Greenhouse Gas Emission Intensities|O
+GC43A-03|10|14:40|14:50|2007 W|Jinglei Wang|Plant-Level Traceability Reveals Hidden Upstream Carbon Hotspots in Global Petroleum Refining|O
+GC43O-0577|10|14:15|17:45|PH|Haojun Xia|Agent-based modeling of continuous monitoring systems show significantly higher methane emissions reduction compared to periodic surveys|O
+GC43O-0595|10|14:15|17:45|PH|Valerie Fox-Coughlin|Simulating Regional Methane Emission Observability at Low Emission Intensities and Assessing Accuracy of Total Emission Estimates Near Minimum Detection Thresholds|O
+GC43O-0597|10|14:15|17:45|PH|Khalil El Hachem|Controlled-Release Validation of the VENTMEDiC® Point-Source Methane Sensor|O
+GC52C-04|11|11:15|11:30|2002 W|Samuel O'Donnell|Oh MII: Evaluating Methane Measurement Technologies and Their Use in Measurement Informed Inventories|O
+GH11C-06|07|08:30|12:00|PH|Tyler Moy|Evaluating prescribed burn impacts on indoor and outdoor air quality in Central Washington|Q
+GH11C-11|07|08:30|12:00|PH|Vishal Verma|Size- and Time-Resolved Emission Rates of Particulate Matter, its chemical constituents, and Oxidative Potential from Indoor Sources|Q
+GH11C-12|07|08:30|12:00|PH|Jessica Yu|Wildfire Smoke Amplifies Indoor Fine-Particulate Infiltration in California Classrooms|Q
+GH31B-2614|09|08:30|12:00|PH|Emad Hassan|From Outdoor Smoke to Indoor Exposure: Building-Level Prediction of Wildfire PM2.5 Across the United States|Q
+GH31B-2622|09|08:30|12:00|PH|David M M Lunderberg|Co-incident extreme heat and wildfire smoke: influences of building design and occupant behavior on PM2.5 infiltration during the 2026 Canadian wildfires.|Q
+GH41C-3106|10|08:30|12:00|PH|Daniel Bonilla|Exploring the future of oil refining-related health exposures in the San Francisco Bay Area|FO
+GH44A-02|10|16:25|16:35|304 S|Mr. Mriganka Dolui, PhD|PM2.5 and indoor air pollution, climatic and environmental nexus of urban health among reproductive women in India: Identifying clusters, prevalence, and determinants of morbidity using geostatistical analysis of DHS data|Q
+U21D-2876|08|08:30|12:00|PH|Gregory B Rieker|You Can’t Improve What You Don’t Measure – from Academic Research to 2.4 Million Acres of Continuous Oil and Gas Emissions Monitoring|O`;
+
+const SESS = `S-B21C|08|08:30|10:00|3011 W|Rob convening, Xinyu chairing|B21C: The Global Methane Budget I (oral session)|L
+S-B21L|08|08:30|12:00|PH|Rob co-convening|B21L: Isotopes in the Earth System I (poster session)|L
+S-A21C|08|08:30|12:00|PH|Mengze chairing, Rob co-convening|A21C: Atmospheric Composition, Air Quality, and Health I (poster session)|L
+S-A23B|08|14:15|15:45|3005 W|Mengze chairing, Rob co-convening|A23B: Atmospheric Composition, Air Quality, and Health II (oral session)|L
+S-B23L|08|14:15|17:45|PH|Rob convening, Xinyu chairing|B23L: The Global Methane Budget II (poster session)|L
+S-B24E|08|16:15|17:45|3020 W|Rob co-convening|B24E: Isotopes in the Earth System II (oral session)|L
+S-B31K|09|08:30|12:00|PH|Rob co-convening|B31K: Hydrogen Cycling and Interactions with Methane (poster session)|L
+S-GC41P|10|08:30|12:00|PH|Rob co-convening|GC41P: Refrigerants in a Warming World (poster session)|L`;
+
+const IDS = `B11J-2380:2089048 B11J-2394:2075379 B11J-2382:2083427 B11J-2376:2080280 B11J-2392:2079970 B11J-2384:2091838 B11J-2390:2073758 B11J-2388:2088459 B11J-2386:2085706 B11J-2396:2074354 A11G-02:2077019 A11G-08:2095662 A12C-01:2080700 B12B-07:2069654 GH13E-3161:2092857 GH13E-3157:2086071 GH13E-3167:2088642 B13C-2295:2081839 B13C-2289:2076253 A13R-0281:2097437 A13CC-0729:2084023 GH13E-3159:2080202 A13CC-0721:2074964 A13AA-0669:2071477 A13K-07:2080568 A13K-08:2064652 A14H-05:2085789 A21T-0708:2090818 A21D-0080:2084750 A21D-0072:2063295 A21D-0058:2081720 A21D-0062:2095067 A21D-0060:2094373 A21D-0066:2092900 A21D-0076:2074685 A21D-0088:2081947 A21D-0086:2070693 B21C-01:2081908 A21R-0574:2067555 A21R-0590:2069809 A21R-0566:2081093 A21D-0082:2098008 A21D-0078:2080858 A21S-0662:2085207 A21D-0074:2098206 A21T-0706:2085602 B21L-2390:2092289 B21C-02:2095566 B21C-03:2085491 B21C-05:2070992 B21C-06:2079415 B21C-07:2074420 GC21D-06:2090448 B21C-08:2063960 B21C-04:2065172 B23L-2423:2080292 A23G-01:2080519 B23L-2433:2065526 GC23I-0795:2092556 B23N-2489:2093423 A23G-02:2081731 A23G-03:2089306 A24H-01:2070418 A24J-02:2085685 A24J-03:2070325 B24E-03:2086564 A24J-04:2084347 GH24A-04:2081229 A24H-06:2082800 GH24A-06:2067334 GH31C-2648:2081125 B31K-1920:2091666 B31I-1860:2074164 A33P-0321:2092606 A33P-0299:2076302 A33P-0329:2074370 A33P-0327:2075359 A33P-0325:2079842 A33P-0323:2080680 A33P-VR9495:2092081 B33E-04:2071764 B33E-05:2088950 B33E-06:2096454 B33E-07:2070236 A33F-08:2075628 A34F-01:2069343 A34G-02:2077210 GC34E-04:2088849 GC41L-0462:2068182 GC41M-0476:2080199 GC41M-0486:2092397 GC41O-0552:2068083 A41H-01:2072689 A41H-02:2081821 A41H-03:2094825 A41H-04:2064438 A41H-05:2088075 GC43O-0591:2089917 GC43O-0589:2084386 GC43O-0599:2069871 GC43O-0581:2084873 GC43O-0579:2084852 GH43B-3101:2092184 A43N-0109:2094705 GC43E-02:2080719 GC44F-01:2075415 GC44F-02:2078385 GC44F-03:2076702 GC44F-04:2093690 GC44F-05:2080722 GC44F-06:2065366 GC44F-07:2068386 GC44F-08:2075517 GH51B-VR8819:2084595 GC51N-0972:2065273 B51F-1716:2096981 B51A-02:2093601 B51A-04:2095141 B51A-05:2092747 GH52B-01:2094322 B52A-01:2065681 GC52C-02:2084731 B52A-03:2090541 GC52C-03:2090270 B52A-04:2078351 GH52B-05:2096114 B52A-06:2086319 GC52C-05:2089800 B31K-1922:2094376 B31K-1926:2092492 B31K-1930:2067904 A33P-0337:2077741 H42C-04:2077969 A21T-0700:2090031 GH24B-04:2096163 A14H-06:2096455 A14H-07:2082499 A43N-0125:2067033 A24J-01:2078145 A24J-05:2076281 A21D-0068:2069650 A21S-0628:2087056 A21S-0624:2078425 A13A-07:2065251 NS43B-1699:2092784 A13E-04:2092551 A33F-05:2086203 U21D-2872:2090882 GH33A-06:2085660 A21S-0622:2090129 A21N-0438:2088013 B31K-1912:2068632 B11D-01:2068289 A12G-07:2080584 A12G-06:2090657 A23G-05:2093193 A24J-06:2082894 A24J-07:2089919 A24J-08:2070891 GC52C-01:2095333 A21D-0064:2068700 A21T-0716:2080073 A13U-0397:2083129 A13P-0227:2092847 A33P-0333:2069442 A43N-0111:2093157 B51F-1726:2080911 A13BB-0679:2083341 A13CC-0715:2069372 A13CC-0723:2082561 A13CC-0725:2094285 A13CC-0727:2080559 A13R-0277:2068258 A13R-0287:2075152 A21K-0298:2094325 A21S-0680:2088345 A23A-04:2066084 A33F-04:2096242 A33P-0347:2094764 A41C-01:2080326 A41C-07:2083882 A41H-06:2071993 A43N-0103:2093399 A43N-0105:2081248 A43N-0113:2084488 A43N-0115:2081851 A43N-0139:2077895 B11J-2378:2069424 B11J-2398:2077317 B31K-1916:2069416 B31K-1918:2093928 B31K-1924:2069749 ED41C-2620:2074355 GC21G-0816:2084188 GC23F-02:2087312 GC23F-04:2093115 GC41M-0478:2084946 GC41M-0484:2083457 GC43A-03:2079916 GC43O-0577:2070608 GC43O-0595:2092311 GC43O-0597:2067876 GC52C-04:2083013 GH11C-06:2077451 GH11C-11:2098140 GH11C-12:2096009 GH31B-2614:2079622 GH31B-2622:2101254 GH41C-3106:2086476 GH44A-02:2063362 U21D-2876:2098184`;
+
+/* Talks that sit closest to your own papers: casinghead and non-producing wells, stoves and appliances, benzene and gas composition, post-meter leaks, kitchens, prescribed fire and soil carbon. */
+const PAPERS = new Set(['B11J-2396','B11J-2388','B11J-2392','B11J-2390','B11J-2380','A33P-0327','A33P-0329','A41H-03','A41H-04','A13AA-0669','A13CC-0721','A13CC-0729','A11G-08','A12C-01','A21R-0566','A21R-0590','A23G-02','B31K-1920','A43N-0109','GH52B-05','GH52B-01','GH13E-3167','GH13E-3157','GH24A-04','A24H-06','A13R-0281','B12B-07','B13C-2295','B13C-2289','A34G-02','GC43O-0589','GC43O-0599']);
+
+const DAYS = [['07','Mon','Dec 7'],['08','Tue','Dec 8'],['09','Wed','Dec 9'],['10','Thu','Dec 10'],['11','Fri','Dec 11']];
+const TAGS = [['L','Lab members'],['P','Related to your papers']];
+const TAGNAME = Object.assign(Object.fromEntries(TAGS), {O:'Oil and gas',B:'Buildings and gas appliances',F:'Flares',W:'Oil and gas wells',U:'Plume flux methods',Q:'Indoor air quality',Z:'Benzene and gas composition'});
+
+const ABS_RAW = `B11J-2380|Orphan oil and gas wells have no responsible operator, leaving plugging and remediation to the government, property owners, and non-governmental organizations. Orphan wells (OWs) can reduce property values, prevent land re-use, pose hazards to water and air resources, and interfere with future resource development. … Overall, improvements in OW leak rate prediction may be possible if the processes that change leak rates can be identified and parameterized.
+B11J-2394|Non-producing oil and gas wells (NPOGWs) no longer produce, or have never produced, oil and gas but were drilled for oil and gas production.
+B11J-2382|Orphan and abandoned petroleum wells are an ongoing problem across North America. During the 19th century, thousands of wells were drilled in western Pennsylvania, representing the North American oil boom. … Roads are scored by length, recovering 98 percent of 735 withheld segments, and 82 percent of extracted road is real. We are extending this protocol to more blocks across Pennsylvania.
+B11J-2376|Reducing methane emissions from the oil/gas sector, the largest industrial methane source, is among the most effective strategies for reducing the rate of climate warming in the near-term. … These low-producing well-sites represent a high-impact methane mitigation opportunity.
+B11J-2392|Hundreds of thousands of undocumented orphaned oil and gas wells are estimated to exist in the United States. These wells have no formal owner, and often unknown locations and conditions. … Together, these results will inform the development of practical guidelines and real-world approaches for identifying and evaluating undocumented wells in the United States and elsewhere.
+B11J-2384|A relatively small proportion of the components of oil and natural gas infrastructure contribute a disproportionately large amount to total hydrocarbon losses in the United States. Many recent studies have relied on direct field measurements at a sampling of the population to extrapolate total product loss.
+B11J-2390|Pennsylvania has an estimated 130,000 – 590,000 non-producing oil and gas wells (NPOGWs) which can emit methane (CH4) and other air pollutants, including volatile organic compounds (VOCs). … Our study also provides detailed measurement data that can be used to quantify environmental benefits of plugging NPOGWs.
+B11J-2388|Previous studies have indicated that marginally producing oil and gas wells are a disproportionate source of methane emissions relative to their production and are a good target for emissions reductions. … These results can be used to improve emissions factors for marginal well s and inform state and federal emissions reduction efforts.
+B11J-2386|Los Angeles, California is home to thousands of oil and gas wells spanning the full spectrum of operation status (orphaned, abandoned, idle, and active) and, critically, many located within dense urban neighborhoods.
+B11J-2396|In 2024, crude oil, natural gas liquids, and natural gas represented 21% of total Canadian exports, valued at $160 billion, bringing economic and other benefits to communities across Canada. Recent research found that in northeastern British Columbia, regions with greater than 90% Indigenous populations experienced a higher… … Furthermore, we met with oil and gas industry partners operating on First Nations lands and conducted ground-based static chamber measurements, while also collecting air samples for laboratory analysis.
+A11G-02|Urban regions are home to around 80% of the United States’ population and represent key targets for methane mitigation efforts, with many cities developing their own climate action plans. … Our results highlight the utility of space-based observations for informing methane mitigation efforts in cities.
+A11G-08|Post-meter natural gas (NG)-related methane emissions from homes represent a substantial source in urban greenhouse gas inventories. … More data including building and appliance characteristics are being collected to understand key characteristics that are associated with high methane leaks in multifamily buildings.
+A12C-01|Cities dominate greenhouse gas and air pollutant emissions worldwide. Coastal megacities also have complicated meteorology that sees polluted airmasses overland compete with clean ocean air, so the location of emissions must be accurately represented. … These lab results provide a new interpretation of the drivers and spatial distribution of methane and HCHO emissions in a coastal megacity.
+B12B-07|Pyrogenic carbon (pyC) is central to soil-based carbon durability and biochar permanence, yet how its persistence evolves over centuries to millennia remains poorly constrained. … These findings indicate that pyC durability does not decline over millennial timescales, supporting long-term carbon crediting even where mineralization measured over weeks cannot resolve the persistent pool.
+GH13E-3161|The rapidly growing oil and gas production in the Permian is accompanied by increased emissions of methane, as well as volatile organic compounds (VOCs) and nitrogen oxides (NOx), which are precursors for atmospheric ozone formation.
+GH13E-3157|Methane detecting satellites and aerial surveys have identified thousands of methane super-emitter events (MSEEs) (>100 kg CH4 hr-1) across the U.S. oil and gas industry. These events can pose health risks due to the co-emission of hazardous air pollutants (HAPs), such as benzene. … Our analysis indicates that MSEEs from midstream infrastructure have the potential to impact air quality and pose human health risks in nearby communities.
+GH13E-3167|Methane emissions events from the oil and gas sector can pose health risks to nearby populations due to co-emitted hazardous air pollutants (HAPs) such as benzene. … Beyond estimating health risks, we provide insight into gas composition disclosure of oil and gas operations outside the US and compare findings to inside the US.
+B13C-2295|Particulate organic carbon (POC), typically isolated through physical size-fractionation, is widely regarded as the labile, fast-turnover pool of soil organic carbon (SOC) and is considered particularly vulnerable to disturbances.
+B13C-2289|Pyrogenic carbon (PyC), formed during incomplete combustion of plant material, is a critical but under-characterized component of the terrestrial carbon (C) cycle.
+A13R-0281|Emissions from low-level sources like commercial and residential buildings have air quality and health impacts both within and downwind of the source state. This sector burns fossil fuels and is a growing area of concern given recent reductions in emissions from transportation and the electric utility sector. … Our study results will be useful for states and regional associations of air districts to develop appliance standards to protect public health.
+A13CC-0729|Cooking emits large quantities of volatile organic compounds (VOCs) and particles and has been identified as a significant contributor to both indoor and outdoor air pollution. … Our results indicate that cooking is a large contributor of VOCs and particles indoors and highlights the importance of proper ventilation during residential cooking.
+GH13E-3159|Emissions of hydrocarbons (methane, ethane and volatile organic compounds (VOCs) and oxides of nitrogen (NOx) from oil and gas facilities include both continuous and intermittent emissions. … The impact of combined VOCs and NOx emissions from flaring is also evaluated.
+A13CC-0721|Ultrafine particles (UFPs, <100 nm) penetrate deep into the respiratory tract and systemic circulation, yet emissions from residential gas stoves remain poorly quantified. … These EFs provide bounded source terms for residential indoor air quality modeling and an exposure basis for evaluating ventilation and residential electrification.
+A13AA-0669|Natural gas and propane stoves are found in >40 million U.S. homes and emit hazardous air pollutants including NO2, PM2.5, and CO. People spend ~90% of their time indoors, and these pollutants migrate to other areas of the home and in particular bedrooms, where one third of that time is spent.
+A13K-07|Methane emission inventories can provide a comprehensive view of emissions that allow for detailed tracking of mitigation efforts and interpretation of satellite observations when constructed with sufficient resolution and accuracy. … We also discuss how these methods and insights can be expanded to other sectors (e.g. waste, agriculture) where high resolution spatial information from satellites is readily available.
+A13K-08|The Oil Climate Index plus Gas (OCI+) is a first-of-its-kind emissions tool that compares life-cycle emissions from equivalent barrels of oil and gas (O&G). This tool combines engineering and mass-balance models with satellite observations and measurement data to estimate asset-level emissions. … In an energy-hungry world, the less emissions intensive supplies are, the more secure and better protected we are.
+A14H-05|The adoption of natural gas as a fuel source is growing in response to increasing energy demand, particularly in major U.S. cities. … Together, they demonstrate the importance of real-world testing of a variety of combustion units to meet both energy and air quality goals in an evolving energy landscape.
+A21T-0708|Alvarez et al 2016 estimated that the United States oil and gas supply chain emitted 13 ±2 Tg methane in 2015, equivalent to 2.3% of natural gas production. … The methodology is intended to be analogous to the Oil and Gas Methane Partnership 2.0 Level 5 reporting and inform updates to the official U.S. Greenhouse Gas Inventory.
+A21D-0080|As global methane emissions targets become more stringent, industry, regulatory, and academic stakeholders are motivated to quantify and mitigate methane emissions from key emitting industries (e.g., the oil and gas sector).
+A21D-0072|Regional estimates of methane emission from oil and natural gas systems can vary by as much at an order of magnitude. In recent years, advances in remote sensing technology have revolutionized our ability to quantify methane emissions at multiple scales. … This suggests a stronger degree of convergence between measurement-based regional emissions estimation methods than previously thought, when comparing the same area at the roughly same time.
+A21D-0058|The contribution of super-emitting point sources to methane emissions and intensities in the global oil and gas (OG) sector is poorly understood but critical to optimizing roadmaps for mitigation.
+A21D-0062|Measurement-informed inventories are reshaping how methane emissions from oil and gas supply chains are reported and verified, yet a persistent gap remains between what satellites observe and what inventory frameworks can absorb.
+A21D-0060|Plume-imaging satellite instruments routinely reveal large methane point source emissions from oil and gas systems.
+A21D-0066|Estimating measurement-based methane inventory from oil and gas facilities is challenging because detections may result from multiple emission causes with different event frequencies and duration. Periodic aerial measurements provide wide spatial coverage but observe each equipment only during limited survey windows. … For the ergodic assumption to be valid, event frequencies should fall within these ranges.
+A21D-0076|Aerial and satellite methane measurements are rapidly expanding the empirical basis for oil and gas emissions accounting, yet translating these observations into annual, facility-level inventories remains challenging.
+A21D-0088|Rapidly reducing energy sector methane (CH₄) emissions is the most critical mitigation strategy to limit near-term warming.
+A21D-0086|The race for pulling the climate emergency brakes is driven by a series of strategic methane mitigation initiatives, including the Global Methane Pledge, the Oil and Gas Decarbonisation Charter and the UN Secretary General’s Call to Action on Methane. Within this global priority, the EU Methane Regulation represents a trailblazing policy.
+B21C-01|Global methane (CH4) emissions from lakes and reservoirs remain poorly constrained by sparse and unevenly distributed flux observations, incomplete coverage of small waterbodies, and differences among upscaling approaches. … These results identify small-waterbody coverage, ebullition, and northern high-latitude lake representation as key controls on the magnitude and spatial distribution of global lake and reservoir CH4 emissions.
+A21R-0574|Annual emissions of methane from the UK are close to 2Tg/yr with good agreement between inventory estimates and modelling of tall tower data, but the spatial location of many emissions is poorly constrained, and emissions from growth industries such as biogas production are significantly underestimated. … Biogas sludge lagoons represent a greater challenge to mitigate, but cover, capture and re-use of this additional biogas generation would significantly reduce emissions to atmosphere.
+A21R-0590|Cities emit a significant amount of methane from many source types. Current mitigation policies focus on repairing natural gas distribution leaks. Yet, these policies have not yielded the expected methane emissions reductions, suggesting that we are focusing our resources on the wrong emission pathways. … This mechanism is analogous to incomplete combustion in oil and gas flares but has not previously been recognized as dominant in cities.
+A21R-0566|New York City (NYC) is one of the largest methane-emitting urban areas in the northeastern United States, and airborne studies have observed 2-3 times more methane than the US Environmental Protection Agency (EPA) Greenhouse Gas Emissions Inventory (GHGI) estimates. … These observations will improve understanding of methane slip from building combustion systems and support the development of more accurate methane emission inventories for NYC.
+A21D-0082|Emissions from the United States (U.S.) oil and gas (O&G) industry account for a substantial fraction of national anthropogenic emissions, severely threatening air quality and public health. Although upstream production impacts are widely researched, comprehensive evaluations spanning the entire O&G supply chain remain rare. … Improving emissions estimates like the above are important for accurately assessing the air quality and subsequent health impacts of these emissions from the oil and gas supply chain.
+A21D-0078|Existing emission estimation approaches do not directly predict the frequency of conditions leading to poor combustion efficiency (CE) in flares, and because flares vary in configuration and operating parameters, they are susceptible to multiple types of operational risks and failure modes that reduce CE. … This approach provides a promising framework for predicting the likelihood of large unintended methane emissions, giving operators the insight needed to reduce emissions and manage operational risks.
+A21S-0662|Methane emissions from the oil and gas sector are a major target for near-term climate mitigation, yet basin-scale measurements remain limited in many large producing regions. … Collectively, our study reveals an opportunity in both regions for system-level abatement of oil and gas methane emissions to align with industry-wide methane performance targets.
+A21D-0074|Recent aerial measurement campaigns show a significant contribution to basin-level methane emissions from midstream oil and gas infrastructure like compressor stations.
+A21T-0706|Methane (CH4), a potent greenhouse gas, is responsible for nearly one-third of current anthropogenic warming, with around 40% originating from the fossil fuel sector. Accurate and timely emission inventories from the fossil sector are thus critical for climate mitigation. … This dataset offers a transparent, independently verifiable, and policy-relevant tool to support international climate oversight and accelerate mitigation efforts in the fossil energy domain.
+B21L-2390|Amazonian seasonally flooded forests are important sources of atmospheric methane, but the isotopic signatures (δ¹³C-CH₄) of different emission pathways in these ecosystems are not well known. … This study provides important data for understanding methane processes and emissions from Amazonian flooded forests and for interpreting atmospheric methane measurements in this region.
+B21C-02|Despite international pledges to reduce emissions, atmospheric methane mole fraction (xCH4) continues to rise, and large uncertainties remain in the global CH4 budget.
+B21C-03|Oil and gas operations account for approximately one quarter of anthropogenic methane emissions, yet conventional greenhouse gas inventories built on self-reported, activity-based estimates have systematically undercounted these emissions for decades.
+B21C-05|Upland terrestrial soils are conventionally treated as a consistent net sink for atmospheric methane (CH4) in the global methane budget (GMB), removing an estimated 11–49 Tg CH4 yr⁻¹ via microbial oxidation.
+B21C-06|The sensitivity of pan-Arctic (60–90°N) natural methane emissions to climate warming lacks direct observational constraints. … Our results point to a larger warming sensitivity of natural emissions (3.1 ± 0.9 Tg CH4 yr-1 per ℃) than previous estimates, and potentially a larger positive feedback on climate warming.
+B21C-07|Amplified Arctic warming could substantially increase methane (CH4) fluxes from high-latitudes by accelerating soil thaw and warming and releasing soil organic carbon into the atmosphere. Yet, both the magnitude and spatiotemporal patterns of current and future high-latitude CH4 fluxes remain highly uncertain. … These results provide an improved atmospheric constraint on regional CH4 flux estimates from northern wetlands under accelerated Arctic warming.
+GC21D-06|Epicormic resprouting, the production of new shoots from dormant buds on stems and branches, underpins post-fire persistence across many angiosperm forests but is rare among conifers and, where reported, limited in vertical extent. … To our knowledge this is the most extensive epicormic response yet quantified in any conifer, and a mode of persistence whose importance grows as high-severity fire expands.
+B21C-08|Atmospheric methane (CH4) has risen sharply and unexpectedly over the past decade, and much of that growth points towards natural tropical sources. Wetlands are the largest and least certain of these.
+B21C-04|Methane's atmospheric lifetime is set primarily by its reaction with the hydroxyl radical (OH), yet OH remains one of the most poorly constrained quantities in atmospheric chemistry. … This represents a promising pathway to produce 3D time-resolved OH fields that are consistent with all of the available OH constraints, helping to resolve ambiguities in the global methane budget.
+B23L-2423|Methane emissions from global oil and gas operations are a near-term climate mitigation opportunity as methane is highly radiatively efficient and short-lived.
+A23G-01|Urban areas emit over two thirds of global anthropogenic greenhouse gases, making cities a critical focus for climate mitigation. Observation-based studies across all scales confirm that methane emissions are underestimated in most cities. … With future planned satellite missions, we need to consider how best to integrate ground-based monitoring into this framework to scale urban methane monitoring to cities worldwide.
+B23L-2433|Mangroves are considered blue-carbon sinks, yet because high salinity is assumed to suppress methanogenesis, their methane (CH₄) emissions are treated as negligible—encoded in IPCC Tier-1 emission factors as effectively zero above 18 PSU.
+GC23I-0795|Post-fire reforestation success depends on predicting seedling survival across heterogeneous burn landscapes. Current approaches rely on hand-engineered spectral indices rarely applied at planting-unit scales. … AEF encodes sufficient landscape context from multi-sensor fusion to match or exceed curated indices, offering a preprocessing-free pathway to operationalize reforestation guidance across the western US.
+B23N-2489|Tropical wetlands and inland freshwaters are believed to be responsible for 50-60% of global natural methane (CH4) emissions (Saunois et al., 2025), yet estimates remain poorly constrained by observations. … These findings have profound implications for closing a major gap in the global methane budget estimations, and in understanding key processes involving natural sources of methane to the atmosphere.
+A23G-02|There were over 19 million natural gas appliances in Canada in 2023, all with the potential to release methane, a potent greenhouse gas, to the atmosphere. Emissions from appliances and piping remain poorly characterized across appliance types, operating conditions and regions. … Canada’s national inventory estimate of 61 kt CH4/year falls within this range; but our measurement-based confidence interval is far wider than the inventory (±28%).
+A23G-03|Methane emissions from Nigeria are likely a significant contributor to global methane emissions, but they are poorly characterised across the country’s urban areas, limiting the quality of national inventories and mitigation planning. … This research has been funded in the framework of UNEP’s International Methane Emissions Observatory (IMEO).
+A24H-01|Mobile laboratories equipped with fast-response analyzers provide unique capabilities for rapid source attribution, emergency response, and integration with fixed-site monitoring. … The combined use of mobile and portable stationary observations provides a flexible framework for evaluating mitigation effectiveness while protecting nearby communities.
+A24J-02|Methane emissions from the oil and gas (O&G) sector account for nearly one-fifth of anthropogenic methane emissions and are a priority target for near-term climate mitigation.
+A24J-03|High-resolution satellite observations can detect and attribute large methane plumes from individual oil and gas facilities, but converting intermittent detections and non-detections into annual facility-level emission estimates remains challenging.
+B24E-03|Methane’s post-2006 rise endangers the 2015 Paris Agreement. Fossil fuel emissions of methane seem to be stabilising or declining. Methane’s main sink, hydroxyl (OH), may be strengthening but the evidence is ambiguous, excepting a brief but sharp decline during the COVID lockdowns. … Future modelling scenarios like the Coupled Model Intercomparison Project series (CMIP) should consider indirect anthropogenic impacts in more detail.
+A24J-04|Publicly available satellite observations have begun to identify large methane emission events at oil and gas sites across the United States and worldwide.
+GH24A-04|Remote sensing now detects thousands of methane emission events across the oil and gas sector down to the equipment level, but emission rates alone do not provide information about their potential air quality impacts and human health risks. … Because the same event drives both acute health risks and climate impacts, reducing methane emissions delivers immediate benefits for nearby communities alongside long-term climate benefits.
+A24H-06|Atmospheric methane (CH4) is a key target for climate mitigation through improved source identification and emissions reduction. … Evaluating these signatures across seasons and against known emission profiles enables a more precise, comprehensive characterization of methane and VOC emission sources.
+GH24A-06|There have been ongoing policy efforts to curb the open burning of municipal solid waste across South and Southeast Asia. These policies aim to reduce the air pollution, climate, and health impact of open waste burning, which is prevalent across the region. … This research may inform future policy changes aiming to reduce open waste burning across South and Southeast Asia.
+GH31C-2648|As a critical component of China's energy transition, shale gas development faces significant greenhouse gas emission challenges, yet the absence of upstream methane emission data has undermined the effectiveness of carbon mitigation strategies.
+B31K-1920|Many natural gas utilities promote residential hydrogen (H2) blending as a potential decarbonization solution. However, much remains unknown about the real-world effects of downstream H2 blending on public health and the environment. … By characterizing an operating H2-blended utility system, this study offers field-based results that can inform the evolving hydrogen energy landscape.
+B31I-1860|Tree trunks in Amazonian seasonally flooded forests emit large amounts of methane, and the seasonal variations of this pathway remain a key uncertainty in quantifying methane emissions in the central Amazon. Here we present novel measurements of tree stem methane emissions in the footprint of the Mamirauá flux tower in Amazonas, Brazil. … Our findings characterize seasonal changes in tree-stem methane emissions, a key aspect required for upscaling to regional emissions across the central Amazon.
+A33P-0321|A spatially resolved gridded emissions inventory for anthropogenic methane emissions in the Marcellus-Utica region of the Appalachian Basin has been developed based on a multi-year aerial campaign measuring over 7,000 individual sites from diverse sources (oil and gas, coal, and landfills). … Our gridded inventory will show key grid regions where improved estimation of emissions from marginal wells could enable better regional inventory development.
+A33P-0299|Algeria, Africa's largest natural gas producer and a major European Union gas supplier, has limited basin-scale methane emission assessment and substantial measurement gaps across its major oil and gas regions. … Continued basin-level monitoring is important as EU Methane Regulation (2024/1787) import intensity thresholds take effect by 2030.
+A33P-0329|Non-producing oil and gas wells are a source of fugitive methane emissions. In Canada, methane regulations for the oil and gas sector are pushing the industry to achieve a 72% reduction in methane emissions by 2030 compared to 2012 levels.
+A33P-0327|Non-producing oil and gas wells (NPOGWs) can emit methane, a potent greenhouse gas, across a range of emission rates spanning more than eight orders of magnitude. To date, national inventories and most scientific studies on NPOGWs have relied on snapshot measurements, thereby introducing uncertainty in methane emission estimates. … However, NPOGWs may emit for decades and longer-term measurements including geochemical analysis are needed.
+A33P-0325|The Middle East contributes to a large portion of global petroleum exports, yet methane emissions from its oil and gas sector remain poorly understood.
+A33P-0323|Methane emissions at three gathering and compression sites in the Permian Basin of west Texas were investigated using multiple fixed-point infrared (IR)-based continuous monitoring systems. The sites represent a range of site throughputs and compressor types.
+A33P-VR9495|Gas flaring has been practiced for more than 160 years and remains a significant source of greenhouse gas (GHG) emissions from the energy sector, including methane. However, current inventories rarely attribute observed methane plumes to specific flaring behaviors, limiting our ability to prioritize mitigation.
+B33E-04|Understanding nitrogen (N) cycling in tropical forest soils is essential for predicting ecosystem responses to increasing atmospheric nitrogen deposition and environmental change, yet our understanding of the dominant N transformation pathways is still limited in Southeast Asia.
+B33E-05|Tropical peatlands are increasingly shifting from long-term nitrogen (N) sinks to N sources following drainage and agricultural conversion, yet current models largely neglect microbial processes above the soil surface. … Incorporating microbial biomarkers and compartment-specific functional traits into ecosystem models will improve predictions of tropical peatland N2O dynamics under land-use and climate change.
+B33E-06|Stem CO₂ efflux is a substantial component of the tropical forest carbon budget, with estimates suggesting it accounts for 13–25% of total ecosystem respiration. Despite this importance, it remains one of the least-well quantified components of respiratory fluxes, particularly within tropical forests.
+B33E-07|The Amazon is the world’s largest tropical forest and plays a central role in the global carbon cycle and climate system.
+A33F-08|MethaneSAT was launched in May, 2024 and ceased operating in June, 2025. It provided about 1200 scenes with high spectral and spatial resolution, and wide swath, focusing on emissions of methane from the global oil and gas value chain. About half of the scenes are sufficiently cloud free for detailed analysis. … The data are available for download.
+A34F-01|In the United States wildfire frequency and the risk of wildland-urban interface (WUI) fires has increased over the past several decades. Residential buildings are a fuel source for WUI fires. … Experiments of building-scale combustion are needed to understand if intermediate-scale mixed fuel packages used in this study can reasonably approximate smoke composition from building fires.
+A34G-02|The U.S. federal government undertook a historic legislative effort to regulate methane emissions beginning in 2021 through the Inflation Reduction Act, Waste Emissions Charge, and OOOOc emissions guidelines for existing oil and gas (O&G) sites. Despite a substantial rollback of these regulations in subsequent years, U.S.
+GC34E-04|Residential heating emits air pollutants from the burning of heating fuels such as natural gas and heating oil, with the highest emissions in urban regions. We developed an emission inventory for the contiguous U.S.
+GC41L-0462|China’s rapidly expanding shale gas sector is important for energy security and the low-carbon transition, but its climate benefits depend on effective methane control and credible carbon sequestration pathways. … Linking super-emitter control with CO₂-based geological storage could support cleaner shale gas development, energy security, and China’s carbon neutrality goals.
+GC41M-0476|Aerial and satellite surveys can now detect and quantify methane emissions across oil and gas basins at scale, but identifying the operational cause of a detected plume still relies largely on laborious manual source investigations. … This work advances methane management from detection toward predictive, cause-informed diagnosis, supporting faster and more targeted mitigation at basin scale.
+GC41M-0486|Rapid growth in artificial intelligence (AI) and cloud computing is expected to increase U.S. electricity demand through 2030, with much of the additional generation supplied by natural gas-fired power plants. … The framework developed here can be used to develop differentiated gas markets that are based on the GHG intensity of delivered natural gas.
+GC41O-0552|Chlorine-based, gas-phase advanced oxidation (Cl2-GPAO) has been demonstrated at lab and pilot scales to oxidize dilute methane emissions. However, the technology’s full-scale feasibility remains uncertain. … In a decarbonized future where other low-cost mitigation options are already exploited, Cl2-GPAO might be more broadly useful.
+A41H-01|Multi-year seasonal variations of methane emissions from oil and gas operations in the Permian Basin of west Texas have been reported, based on satellite observations, and tower and aircraft measurements.
+A41H-02|Methane is a potent greenhouse gas. Its short lifetime and strong warming effect make methane mitigation one of the most effective levers for slowing near-term climate change. Roughly 28% of US methane emissions are from oil and gas emissions. … Understanding these dynamics is essential for improving emissions inventories and informing emission mitigation strategies in support of both climate policy and industry operational efficiency.
+A41H-03|More than half a million marginal oil and gas wells (<=15 barrels of oil equivalent per day) operate in the US. They yield only 6% of national oil and gas output yet account for roughly half of all well site methane emissions.
+A41H-04|Over 70% of oil and gas wells in Canada are no longer producing, representing 470,000 wells scattered across the country. These non-producing wells can act as leakage pathways in the subsurface, contaminating groundwater and soil and emitting gases to the atmosphere.
+A41H-05|Natural gas flaring accounts for around 1% of global greenhouse gas emissions, much of which is avoidable, yet most flare sites remain unmonitored and unmetered. Satellite thermal detection (VIIRS) offers a scalable quantification approach.
+GC43O-0591|Mobile surveys have become a primary tool for detecting methane (CH4) emissions from buried natural gas (NG) pipelines, but there is limited quantitative guidance on how survey operating parameters influence detection performance.
+GC43O-0589|Reduction of anthropogenic methane emissions is essential for slowing the rate of near-term climate warming. Empirical, spatially resolved data on methane emissions can help accelerate mitigation efforts and validate reported reductions. … This work demonstrates the value of high-resolution methane emissions data in developing targeted mitigation strategies that consider differences in emissions due to basin and infrastructure characteristics.
+GC43O-0599|Methane is a major greenhouse gas, and accurate emission quantification is essential for understanding the global carbon cycle. Conventional chamber methods require a well-defined enclosure geometry and volume, limiting their application to flat surfaces.
+GC43O-0581|The oil and gas sector, a major source of methane globally, has been a main focus of mitigation efforts because reductions are cost effective and can be achieved using existing technologies. … Given the limited data currently available, we conclude that this region should be closely monitored as production and export capacity continue to increase.
+GC43O-0579|The U.S. Energy Information Administration estimated that about 15% of total domestic crude oil production in 2022 comes from offshore operations. … This work provides a framework for evaluating offshore methane emission quantification methods under controlled conditions with known source characteristics.
+GH43B-3101|Background: While building electrification is a central climate mitigation strategy, its health consequences are a trade-off between reductions in combustion-related emissions at the building and potential increases from electricity generation. … We identify regions where hourly resolution yields better evaluation of the value of building electrification.
+A43N-0109|Indoor and Outdoor air quality, particularly in regards to Total Volatile Organic Compounds (TVOCs), has become a recent focus of the scientific community due to our growing understanding of its correlation with adverse health effects, which range from acute irritation to severe congenital abnormalities.
+GC43E-02|Despite the significant contribution of urban areas to global methane emissions, the contribution from individual sectors and facilities within these areas remains unknown. Identifying the locations and contribution of concentrated emission sources is critical for cities to prioritize future methane mitigation and monitoring efforts. … While in some regions mitigation approaches might require a variety of strategies, improved management of concentrated emission sources could significantly reduce emissions in many urban areas.
+GC44F-01|One proposed technique for drawing down levels of atmospheric methane is the introduction of iron salt aerosols (ISA), a form of atmospheric oxidation enhancement. In this scheme, iron chloride-containing particles are injected into the marine troposphere.
+GC44F-02|Photocatalytic interactions between mineral dust and sea spray aerosols (MDSA) may enhance the production of chlorine radicals, which could contribute to an important but still poorly quantified sink of atmospheric methane over the tropical North Atlantic.
+GC44F-03|Atmospheric methane is the most important non-CO2 greenhouse gas. It has a global warming potential 82 times that of CO2 on a 20-year timescale and is responsible for about 0.5 °C of the present-day 1.5 °C gross warming, with a rapid rising trend. … Finally, the corresponding photocatalytic mechanisms driving chlorine formation were investigated by integrating experimental measurements with chemical kinetic modeling.
+GC44F-04|Methane’s high global warming potential makes methane mitigation and atmospheric removal strategies potentially high-impact climate interventions, including via iron salt aerosol (ISA) emissions to boost chlorine radical (Cl•) concentrations. … One result is that concentrating equivalent emissions lowers removal per unit ISA, because if free to disperse, concentrated ISA emissions deliver more free Cl• to regimes 1 and 3 than to regime 2.
+GC44F-05|One proposal for atmospheric methane abatement involves increasing the oxidation rate of CH4 via the introduction of iron-chloride salt aerosols (ISA), leading to Cl production in the troposphere. … These experiments also provide insights into other aspects of Cl chemistry including the yields of Cl-derived secondary sulfate aerosol and the fate of chlorinated RO2.
+GC44F-06|Tree surfaces have recently been proposed as an important global sink for atmospheric methane (CH₄), with studies suggesting that trees shift from releasing methane near their base to absorbing it higher in the canopy. … We finally note that foliar surfaces—larger still than woody surfaces, yet even more rarely measured—remain a critical and largely unexplored frontier for constraining whole-canopy CH₄ exchange.
+GC44F-07|Methane emissions from the wastewater sector remain poorly characterized. Inventories frequently underrepresent fugitive emissions from treatment unit processes and omit collection systems entirely. We conducted field measurements of methane concentrations at wastewater infrastructure in the San Francisco Bay Area. … Hence, we investigated water utilities’ practices for mitigating hydrogen sulfide in sewers for odor and corrosion control and explored a new intervention to co-mitigate hydrogen sulfide and methane emissions.
+GC44F-08|Open-system climate interventions, which aim to alter biogeochemical and physical processes to support climate mitigation and/or adaptation, have garnered attention in research and, increasingly, policy. … The paper develops a comparative framework for matching governance arrangements to an intervention’s degree of containment, monitorability, reversibility, and transboundary reach.
+GH51B-VR8819|Mobile sensors can map some street-level air pollution better than fixed regulatory networks. However, these sensors are mounted on vehicles driving in traffic, meters from exhaust pipes, so they read consistently higher pollution than air in surrounding neighborhoods where people live. … Future work should add monitoring sites and incorporate time-varying weather and traffic predictors, especially for PM2.5.
+GC51N-0972|Urban population decline is reshaping the social and environmental fabric of cities in the United States, increasing residential inequality and reducing the adaptive capacity of communities exposed to climate-related hazards. Yet the factors shaping who stays and who leaves remain poorly understood.
+B51F-1716|Floodplain (várzea) wetlands in the Amazon are important sources of atmospheric methane (CH₄), yet the seasonal controls on methane emissions during the flooded phase remain incompletely understood. … Future work will integrate the water component with measurements from the other ecosystem components to develop a more comprehensive understanding of CH₄ dynamics in this floodplain ecosystem.
+B51A-02|We present initial results from FLUXNET-CH4 Version 2.0, which extends FLUXNET-CH₄ Version 1.0 to dozens of additional sites and site years beyond 2018, the initial limit. … We invite continued contributions of existing and newly collected eddy-covariance CH₄ datasets to expand the geographic, temporal, and ecosystem representation of FLUXNET-CH₄ Version 2.0.
+B51A-04|Boreal-Arctic wetlands are a major source of atmospheric methane (CH4), and emissions are expected to increase as the region warms. Recent studies suggest winter fluxes contribute substantially to annual CH4 emissions, but high uncertainties remain.
+B51A-05|Northern high latitude ecosystems store large amounts of carbon that can be released as carbon dioxide (CO2) or methane (CH4) as the region warms. How much is released, and in which form, depends on how fluxes respond to key environmental drivers, such as air temperature and soil moisture.
+GH52B-01|Air pollution health impact assessments (HIAs) typically focus on PM2.5 and ozone, employ baseline health data at national-, state-, or county-level resolution, and use simplified representation of multi-step diseases. … Higher-resolution baseline disease data and fuller disease representation yield substantially larger estimated health impacts of air pollution, relative to conventional HIAs.
+B52A-01|Challenges to regionalization of methane fluxes in the Amazon basin are the large seasonal and interannual variations in inundated areas and aquatic habitats, the variety of aquatic ecosystems throughout the basin, and variability in methane fluxes in time and space. … Within the regions represented by the tower and aircraft analyses, bottom-up estimates produce similar values.
+GC52C-02|Fugitive emissions and venting from hydrocarbon storage tanks are a large component of the methane (CH4) released by the upstream oil and gas sector. … Ongoing work is focused on assessing the performance of these systems under operational conditions.
+B52A-03|Methane emissions from flooded Amazon forests remain highly uncertain because methane bubble fluxes (ebullition) occur episodically and are often inadequately captured by ecosystem-scale measurements.
+GC52C-03|Accurate methane emission inventories are critical for tracking emissions, understanding source behavior, and prioritizing mitigation across oil and gas operations. Developing comprehensive inventories for upstream facilities remains challenging because emissions vary with equipment type, operating conditions, and time. … Overall, the framework improves methane inventory development from aggregate reconciliation toward systematic integration of inventory, measurement, and operational data.
+B52A-04|Wetlands are significant sinks of CO2 and the largest natural source of methane (CH4) emissions. Both fluxes can be strongly altered by temperature and water table depth (WTD), thereby changing the net carbon budget of wetlands and their feedback on the climate system. … Our findings underscore the necessity of incorporating WTD-dependent temperature responses into process-based biogeochemical models to improve predictions of wetland carbon feedbacks to climate warming.
+GH52B-05|Restaurant menus are a major setting for dietary choice and a potential lever for climate and health co-benefits, but whether healthier dishes are also lower-impact within the choices diners actually face is unclear. … Across 1,084 ZIP-code restaurant markets, greater cuisine diversity was associated with a larger share of locally available entrees that were jointly healthier and lower-carbon, lower-land-use or lower-water.
+B52A-06|Tropical wetlands are among the largest and most uncertain sources of natural methane (CH4) emissions.
+GC52C-05|Oil and gas methane emissions can vary substantially over hours to days, but the magnitude, spatial coherence, and persistence of that variability remain poorly understood. … These findings inform the interpretation of individual top-down measurements, the design of repeat-observation strategies, and the planning of future satellite missions for operational methane monitoring.
+B31K-1922|Hydrogen (H2) has been promoted as a source of clean energy for transportation, yet as an indirect greenhouse gas itself, its full climate impact remains highly understudied. … We discuss what these first measurements imply for the climate accounting of hydrogen transit fleets and where the best opportunities reside for reducing overall emissions.
+B31K-1926|The hydrogen value chain, including the production, distribution, storage and end use of H2, is growing around the world, including in Europe and the United States. Although hydrogen is viewed as a sustainable energy carrier, it has an indirect radiative effect. … Additionally, normalised facility level emission rates, calculated from operational throughput data, are also presented.
+B31K-1930|While studies have indicated that hydrogen (H2) is an indirect contributor to warming effects in the atmosphere, direct measurements of H2 emissions from natural or anthropogenic sources remain limited in the literature. … At another facility, H2 emissions were captured during the periodic purging of a pressure swing absorption unit, which accounted for approximately 80% of the measured facility-level emission rate.
+A33P-0337|This presentation details the environmental, leak, and operational factors that influence the leak detection capability of advanced mobile leak detection (AMLD) systems typically deployed by natural gas local distribution companies (LDCs). … As such, details of find rates for various sub-groups and general challenges identified when working with this type of operator data will be discussed.
+H42C-04|Engineered backfill materials are routinely used during natural gas pipeline installation and repair to provide structural support and protect buried infrastructure. However, little is known about how these materials influence methane migration following a pipeline leak or the effectiveness of subsequent mitigation efforts.
+A21T-0700|Direct onsite emissions from buildings account for approximately 5.3% of global greenhouse gas (GHG) emissions, making accurate, high-resolution estimates essential for climate mitigation, emissions monitoring, and energy policy. … This framework can be extended to GHG estimation for other sectors with similar challenges associated with data heterogeneity.
+GH24B-04|Residential cooking is a major source of indoor air pollution and can substantially affect human health. However, conventional indoor air quality monitoring systems can be expensive and difficult to deploy at scale, limiting their use in large community-based studies.
+A14H-06|While wildfire smoke is a known health hazard, it is often overlooked how indoor surfaces prolong volatile organic compound (VOC) exposure. Smoke-derived VOCs sorb into porous building materials and re-emit for weeks or months, even for the most volatile species.
+A14H-07|Indoor environments can contain complex mixtures of particulate matter (PM), volatile organic compounds (VOCs), and metals that may alter human metabolism, but metabolomic signatures of these multi-pollutant exposures in community residents are poorly characterized. … Longitudinal studies are needed to evaluate reproducibility, mechanisms, and candidate biomarkers for complex environmental mixtures.
+A43N-0125|The rapid expansion of hydrogen infrastructure has created an increasing need for monitoring systems capable of identifying both the locations and emission rates of unintended hydrogen releases. … The proposed framework represents a step toward autonomous, long-term monitoring systems capable of learning site-specific transport characteristics in operational hydrogen facilities.
+A24J-01|MethaneSAT was designed to provide policy-relevant methane emissions data, with unprecedented science requirements to obtain the highest possible precision from space. The satellite mission made observations during 2024-2025 focusing on the oil and gas sector, with select agricultural regions around the world. … The data are publicly available via Google Earth Engine and Google Cloud, with further information available at methanesat.org .
+A24J-05|The Tanager satellite retrieves column methane concentrations at 30m spatial resolution. … These assessments provide insights which inform best practices for utilizing point source emissions data across sectors and under challenging observational conditions.
+A21D-0068|Accurate facility-level emissions inventories are essential for methane (CH4) mitigation as global efforts to reduce emissions from the oil and gas industry continue to expand.
+A21S-0628|The expanding constellation of space-based methane sensors necessitates cross-platform validation of point-source detection and quantification.
+A21S-0624|Pragmatic use of data from methane-observing satellites requires rapid conversion of raw measurements to user-interpretable products. In the oil and gas sector, effective leak mitigation requires timely, reliable notifications of detected plumes. … The trained classifier significantly speeds the process of classification and notification of methane plumes, and could be adapted to other methane-observing satellite missions to streamline plume verification.
+A13A-07|Reliable localization of an emission source and estimation of the emission rate at oil and gas (O&G) facilities face many challenges. While some O&G sites are equipped with multiple sensors to monitor and record ambient methane concentration, they may only have a single anemometer to record local wind conditions. … Lastly, we demonstrate the capability of the refined wind fields to enable accurate simulation of methane plumes, towards better source localization and estimation.
+NS43B-1699|UAV magnetometry is increasingly used to locate undocumented steel-cased oil and gas wells, but most interpretations remain detection-focused. Here, we extend that framework toward screening-level assessment of casing geometry and condition using a new multi-altitude UAV magnetic data set acquired during a Navajo Nation field survey. … The resulting workflow extends UAV magnetic surveys from detection and burial-depth estimation toward prioritization of wells for ground confirmation.
+A13E-04|Mitigation of methane super-emitters is a near-term high-impact climate strategy. Advances in satellite remote sensing have increased many-fold the ability to detect and quantify super-emitters globally.
+A33F-05|The non-profit organization Carbon Mapper continues its partnership with the Jet Propulsion Laboratory and Planet Labs PBC to provide satellite monitoring of anthropogenic CH4 and CO2 emissions for priority regions at high spatial and temporal resolution to incentivize and guide mitigation efforts. … We present updates on Tanager-1 performance and elaborate on our expanding tiered observing system.
+U21D-2872|Companies, governments, and other actors across civil society continue to pursue a broad range of strategies to reduce methane emissions for near-term climate and economic benefit. … Working with partner organizations, the observing system is expected to grow as capacity building and incentive structures strengthen efforts to mitigate methane emissions worldwide.
+GH33A-06|Agricultural communities in California's Central Coast face disproportionate air pollution burdens, yet sparse regulatory and off-the-shelf monitoring networks leave farmworkers without the localized, timely information needed to protect their health during outdoor labor.
+A21S-0622|Satellite-based methane monitoring is rapidly expanding, yet how meteorology constrains detection and quantification accuracy remains poorly characterized.
+A21N-0438|In the coming years, working with Planet Labs and NASA’s Jet Propulsion Laboratory (JPL), Carbon Mapper is set to launch additional Tanager satellites. … We show how this novel method permits simultaneous inferences of emissions and source-aggregated persistence to support region-specific road-mapping for optimal methane mitigation.
+B31K-1912|Hydrogen (H2) is an emerging energy carrier and an indirect greenhouse gas, yet its atmospheric budget remains poorly constrained. Soils are the dominant sink of atmospheric H2, but agricultural soils supporting biological nitrogen fixation (BNF) from legume root nodules can also be a net source. … Results revealed high spatial heterogeneity and temporal trends for agricultural soils’ role as a dynamic H2 source and sink.
+B11D-01|Urban areas are responsible for a considerable proportion of greenhouse gas (GHG) emissions. On the other hand, cities are where the majority of the world’s population reside and have the potential for significant carbon mitigation. Indeed, many cities have announced ambitious plans for carbon reduction. … We further report on stakeholder meetings, in which the satellite-based results were shared with stakeholders engaged in urban carbon mitigation.
+A12G-07|The 2026 FIFA World Cup attracted a record 6.8 million attendees across 16 North American host cities, providing a unique opportunity to investigate the impact of large-scale sporting events on urban greenhouse gas and air pollutant emissions.
+A12G-06|Airborne mass balance is a powerful tool for top-down evaluation of emissions inventories. It is complementary to other top-down approaches, such as airborne and satellite remote sensing, and inverse modeling of ground-based observations. … This presentation will focus on emissions quantification from these regions using the Twin Otter data, comparisons to emissions inventories, and comparisons to remote sensing observations.
+A23G-05|Methane emissions from landfills and other sources remain difficult to accurately quantify. There is a need for practical methods capable of quantifying facility-scale methane emissions with well-characterized uncertainty. … Future work will further incorporate numerical modeling to investigate plume behavior, assess sampling completeness, and further refine uncertainty quantification under varying atmospheric conditions.
+A24J-06|Fixed wing aircraft and drones instrumented with in situ measurement systems have been frequently used to make atmospheric measurements of the composition and structure of emission plumes from oil and gas facilities. This presentation will use simulated plumes from onshore oil and gas facilities to assess the extent to which emission rates from individual sources can be inferred from these measurements. … Aircraft whose flight paths transect plumes approximately 1000 m downwind of sites typically encounter overlapping plumes from multiple sources, making unambiguous sampling of plumes from individual sources, such as flares, very difficult under most conditions. … These results demonstrate that source attribution and emission quantification from aircraft and drone measurements can be substantially affected by plume overlap, source intermittency, and sampling geometry on oil and gas sites.
+A24J-07|Tracer dilution methods provide a powerful approach for quantifying whole-facility methane emissions, but conventional implementations typically rely on truck-mounted gas analysers, which are limited to accessible roads downwind of the facility. Here, we present a new unmanned aerial vehicle (UAV)-based measurement platform designed to improve the flexibility and feasibility of tracer dilution measurements for methane emission quantification. … Results show that UAV-based tracer dilution measurements can provide reliable methane emission estimates while expanding access to facilities and emission sources that are difficult to characterize using ground-based approaches. However, performance remains sensitive to the relative positioning of tracer releases and methane sources.
+A24J-08|An increasing amount of empirical methane data is being published, drawing on a variety of measurement platforms. However, efforts to track methane emissions are hampered by fragmentation and inconsistency in diverse data streams. … This presentation will describe REMEDI’s data architecture, ingestion and review processes, an overview of its content, and potential applications.
+GC52C-01|Complex oil and gas facilities present challenges for methane detection and quantification because dense infrastructure can obstruct instrument views, complicate plume transport, and limit access to conventional measurement platforms. … The second approach, the Flux Curtain System (FCS), uses two coordinated drones, one carrying a gas absorption laser transmitter and receiver, and the other a retroreflector. The Flux Curtain System performs rapid vertical ascents and descents (curtains) downwind of an individual source or an entire facility to measure the cross-sectional concentration profile of the targeted methane plume(s). Repeated curtain measurements are averaged to improve emission rate estimates while minimizing the time required to sample the plume…
+A21D-0064|Methane emission measurement relies mostly on ground, drone, aircraft, and satellite technologies each with different spatial, temporal, and sensitivity characteristics, and no single solution suits all conditions.
+A21T-0716|Uncertainties in process-based models of both carbon dioxide (CO2) and methane (CH4) fluxes persist at multiple spatial and temporal scales, leading to gaps in our fundamental understanding of two distinct yet intermingled components, the natural carbon cycle and human induced emissions.
+A13U-0397|Arctic carbon budget estimates rely predominantly on bottom-up scaling of biogenic fluxes measured via terrestrial chambers and tower-based eddy covariance networks. These approaches may not reflect spatially localized, high-intensity anomalous methane (CH4) sources such as aquatic gas seeps. … Given that over 40 distinct seeps have been identified in the outer Mackenzie Delta alone, these uncounted point sources may distort regional carbon balance models.
+A13P-0227|Atmospheric ammonia (NH3) affects human health and climate by contributing to aerosol formation and growth, and its deposition can cause soil acidification or eutrophication. Livestock farming is a major NH3 source, comprising approximately 60% of US anthropogenic emissions.
+A33P-0333|Air pollution has important implications for both human health and Earth’s climate, posing substantial risks to public safety. … These measurements help reduce uncertainties in urban emission rates and support improved air quality management, policy decisions, and emergency response planning.
+A43N-0111|Ammonia (NH3) is the atmosphere’s most abundant alkaline species, is a critical precursor for the formation of secondary aerosols, and imposes significant negative consequences for human and ecosystem health. Simultaneously, NH3 production and use are crucial for effective fertilizers and agriculture to support the world’s population.
+B51F-1726|Despite comprising only ~10% of Earth’s land area, wetlands are a major global source of greenhouse gas emissions. With changing hydrology, salinity, and vegetation, wetland emissions can be highly variable across space and time. … We present early results and new research priorities for taking advantage of these novel and lightweight sensors onboard drones.
+A13BB-0679|Vapor intrusion (VI) is the migration of volatile compounds from contaminated subsurface sources into overlying buildings and can pose a significant human health risk. VI from volatile organic compounds (VOCs) is a common risk at U.S. … Distinct examples from Superfund sites in New Jersey and Montana are presented that showcase the complexity of VI and the utility of mobile instrumentation for resolving complex VI conditions.
+A13CC-0715|Fires occurring at the wildland-urban interface (WUI) can produce smoke, that contains unique chemicals from the combustion of urban structures, which can then contaminate nearby buildings and affect indoor air quality. … Finally, we will present on current gaps in knowledge that WUI smoke researchers could investigate to help improve documentary standards and practices for indoor smoke contamination.
+A13CC-0723|Firefighters face elevated cancer rates compared to the general public, yet the specific exposure pathways remain under characterized. During fire events, firefighters are exposed to high concentrations of smoke: a complex mixture of hazardous pollutants including volatile organic compounds (VOCs). … These results offer insights to inform best practices for post-fire gear remediation, effective storage, and firehouse indoor air quality management.
+A13CC-0725|Wildfire smoke has increased throughout the Northwestern United States in the past couple decades, putting communities at risk to both fine particulate matter (PM2.5 ) and gaseous air toxics. … Health risk associated with benzene and other air toxic exposure was increased during the wildfire smoke events.
+A13CC-0727|Indoor reactions of ozone with alkenes can form products of unknown or greater toxicity and are linked to negative health outcomes. Indoors, monoterpene ozonolysis forms considerable hydroxyl radicals (OH); however, OH oxidation products remain relatively unexplored.
+A13R-0277|Despite near-complete household electrification and aggressive clean cooking policies, the transition to sustainable domestic energy in geographically isolated regions of India remains profoundly uneven. In Northeast India, persistent socio-economic barriers sustain a heavy reliance on solid biomass for cooking. … Keywords: household air pollution; biomass combustion; bottom-up emission inventory; MODIS; indoor PM2.5; Northeast India; ventilation; diurnal exposure
+A13R-0287|PM2.5 concentrations are contributed by both local emissions and emissions from other places. … Residents using clean energy were influenced more by cross-regional PM2.5 compared to solid-fuel users.
+A21K-0298|Oil and gas producing regions over the Southern Arabian Gulf constitute a significant fraction of the world’s oil supply, yet in-depth investigation of methane emissions from this region have been limited.
+A21S-0680|MethaneSAT (March 2024- June 2025) was designed to constrain methane emissions at high spatial resolution (2x2 km2), with an initial focus on the oil and gas sector. Operationally, the CO2-Proxy method is used to retrieve XCH4, relying on subscene variations in CO2 being small. … We will present results evaluating its effectiveness and the conditions under which it succeeds or requires further refinement.
+A23A-04|The same oxidation experiments were conducted in two atmospheric simulation chambers: the outdoor Simulation of Atmospheric PHotochemistry In a large Reaction chamber (SAPHIR) at Forschungszentrum Jülich in Germany, and the indoor Irish Atmospheric Simulation Chamber (IASC) at University College Cork in Ireland.
+A33F-04|Over the past decade since the launch of GHGSat’s first satellite, point source imaging has become increasingly widespread and impactful for characterizing methane emissions at the facility scale. … We also present successful demonstration of DATA.AIR Gen 2 in the offshore environment, as well as AI-enabled image segmentation results that enable customer alerts within a few hours of the detection event.
+A33P-0347|Ethane (C2H6) is the second most abundant atmospheric hydrocarbon, and is co-emitted with methane (CH4) from shared sources. C2H6 is a component of natural gas with CH4 and is commonly flared or released during oil and natural gas operations, providing an additional tracer for estimating CH4 emissions from fossil fuel activities. … Tighter constraints on hydrocarbon budget sources provided by this work will help improve methane attribution and clarify priorities for emissions reductions.
+A41C-01|The EC-TOF-MS combines simultaneous electron and chemical ionization (EI, CI) with time-of-flight mass spectrometry. When this detector is paired with an in situ GC, the system produces both chromatographic data (GC-EI) and direct CI detection of volatile organic compounds. … GC-EI and CI-PTR ion streams demonstrated good correlation and agreement of HAP compounds with sensitivity caveats included.
+A41C-07|The State of Colorado has made progress reducing unconventional oil and gas development (UOGD) emissions; however, recent advancements in UOGD like longer horizontal laterals are driving up pre-production volatile organic compound (VOC) emissions.
+A41H-06|Accurate quantification of methane (CH4) and carbon dioxide (CO2) emissions is essential for ensuring the credibility of greenhouse gas mitigation policies and emissions trading systems. … In this study, we developed a Raman lidar capable of simultaneously measuring CH4 and CO2 volume mixing ratios (VMRs) and emission rates remotely. … Field observations were conducted at the Haman Incineration Facility, Seoul LNG Power Plant, and Yeosu Industrial Complex, including remote measurements of CH4 and CO2 enhancements and emission rates from flare stacks at two industrial facilities.
+A43N-0103|Community air monitoring adjacent to petroleum refineries is increasingly used to characterize community-scale hazardous air pollutants, yet relatively few studies compare these measurements to a regional urban background site.
+A43N-0105|California’s petroleum refining sector is entering a period of significant transition, marked by recent and projected refineries decommissionings, as the economy slowly moves away from conventional petroleum fuels. … Our results can inform communities and regulators on how the decommissioning process may impact air quality near a refinery.
+A43N-0113|This work shows how leak detection of a regulated VOC can be improved with time-resolved measurements that target a broader set of VOCs. Current site-specific monitoring programs generally focus only on a regulated compound, such as benzene. … Such efforts may even be expanded to train artificial intelligence (AI) to more effectively recognize the emission chemical signatures and trace emissions to their likely sources.
+A43N-0115|Accurate detection and source attribution of hazardous air pollutants (HAPs) are critical for industrial emissions management and community exposure assessment. … The approach generates high temporal- and spatial-resolution datasets that support emissions monitoring, regulatory compliance, and exposure assessment for industrial facilities and neighboring communities.
+A43N-0139|Southeastern Louisiana’s industrial corridor is an 85-mile stretch located along the Mississippi River. This corridor hosts more than 200 chemical facilities, many of which report significant emissions of hazardous air pollutants (HAPs). Most of these facilities have historically been sited near majority-Black and low-income communities. … These findings highlight the need for more comprehensive measurements of HAPs to better understand the health consequences of industrial emissions on fenceline communities.
+B11J-2378|Millions of oil and gas wells in the United States are approaching or have reached end-of-life, and many abandoned wells occur on public land. Of the estimated 2 to 3 million abandoned oil and gas wells, roughly 11,500 are orphan wells on National Forest land and over 350,000 abandoned wells are thought to be in Pennsylvania alone.
+B11J-2398|Hundreds of thousands of marginally producing and non-producing oil and gas wells across Canada present a growing environmental liability and an opportunity for sustainable energy development. … These findings suggest that many unplugged non-producing wells may be positioned for renewable energy conversion, while marginal wells offer greater site access but require additional grid connection.
+B31K-1916|Hydrogen is a key component of decarbonizing hard-to-abate sectors as both an industrial feedstock and a clean energy carrier, yet losses of hydrogen to the atmosphere can reduce intended climate benefits by prolonging methane lifetime and increasing tropospheric ozone and stratospheric water vapor. … The presentation will summarize methods and results, including comparisons to previous literature estimates largely based on engineering calculations.
+B31K-1918|Realizing the long-term climate benefits of a hydrogen economy depends on our ability to quantify leaks from hydrogen infrastructure. Until recently, field-deployable instruments have lacked the combination of speed and sensitivity required to achieve this goal. … We present results from laboratory characterization and from recent mobile monitoring campaigns.
+B31K-1924|Hydrogen (H2) is expected to play a central role in decarbonizing industrial systems due to reliance on H2 as an essential feedstock chemical in refining and chemical manufacturing processes, as well as its potential use as an energy carrier in hard-to-abate sectors.
+ED41C-2620|Satellite methane observations are used to find emitting oil and gas infrastructure. The resolution limit of area-flux-mapping instruments is rarely quantified against an independent reference. This study quantifies it with a plume-to-facility attribution pipeline applied over the Permian Basin for 2023. … In summary, these results define an instrument-design and data-fusion problem. Ongoing work develops a TROPOMI plume/artifact classifier scored by precision and recall.
+GC21G-0816|The Arabian Peninsula represents a critical methane hotspot where high-resolution point-source attribution is urgently needed to support the Global Methane Pledge. Using nearly three years of observations from NASA’s EMIT imaging spectrometer (60 m resolution), we map, attribute, and quantify point-source emissions across the region. … This highlights EMIT’s strength in resolving individual super-emitters and provides vital facility-level evidence to inform targeted mitigation in an understudied region.
+GC23F-02|Individuals spend 80-90% of their time indoors, making indoor environments the dominant pathway for inhalation exposure to airborne microplastics (AMPs). Occupational settings where plastics are handled routinely remain poorly characterized.
+GC23F-04|Air conditioning (AC) can reduce household exposure to ambient air pollution by allowing windows to remain closed and, in homes with central systems, filtering particles from recirculated indoor air. … Consequently, these findings clarify how compound events disrupt household adaptation strategies and indicate overlap between outage-related losses of AC protection and community vulnerability to air pollution.
+GC41M-0478|With evolving greenhouse gas emissions (GHG) policies and restrictions, global oil and gas industries are motivated to quantify and establish robust GHG emissions modelling techniques to support the development of feasible emissions reduction pathways.
+GC41M-0484|The ability to identify distinct pipeline pathways and trace natural gas flows to specific geographical regions within oil and gas production basins enables greenhouse gas (GHG) emissions to be attributed across the supply chain with supplier specific resolution. … These case studies demonstrate how production data and spatially resolved emissions inventories can be attributed to natural gas delivery points, based on available data.
+GC43A-03|Decarbonizing petroleum refining requires identifying the upstream sources of emissions associated with individual plants. However, national-sector multi-regional input-output models obscure plant-level sourcing, while bottom-up inventories often stop at crude production and transportation.
+GC43O-0577|Reducing methane emissions from the oil and gas sector is essential for near-term climate mitigation. Periodic site-wide surveys can cost-effectively detect and reduce methane emissions, but the interval between surveys makes them likely to miss short-duration events. … Overall, this work provides a flexible framework for evaluating when CMS can complement or outperform periodic surveys and for designing effective, operator-relevant methane monitoring programs.
+GC43O-0595|Oil and gas production is facing increasing pressure from both regulatory bodies and social awareness to reduce the intensity of methane emissions throughout the oil and natural gas supply chain. … As emission intensities decrease, decreasing detection probabilities contribute to greater uncertainties in reconstructed total emission estimates.
+GC43O-0597|Methane point sources emitting below 10 kg/hour account for 30% of oil and gas emissions in the United States but fall below the detection limits of aerial and satellite technologies. … Overall, VENTMEDiC® reliably quantifies low-rate methane point sources, supporting LDAR and carbon-credit use.
+GC52C-04|Methane has a 20-year global warming potential approximately 80 times that of carbon dioxide, and emissions from oil and gas (O&G) facilities account for roughly 30% of anthropogenic methane emissions. … Finally, this work will provide guidance for future measurement strategies and MII development for O&G operators, regulators, and the research community.
+GH11C-06|Wildfire burned area and resulting smoke pollution has increased across the western United States in recent decades. One of the leading strategies to address this is to conduct planned prescribed burns with the goal of reducing fuel loads and subsequent wildfire severity.
+GH11C-11|Oxidative potential (OP) quantifies the ability of particulate matter (PM) to induce oxidative stress in humans and is used as a surrogate of PM toxicity.
+GH11C-12|School air quality guidelines are largely based on ambient fine particulate matter (PM2.5), yet sensitive populations like schoolchildren spend most of their instructional days indoors where PM2.5 is largely unregulated. … As smoke makes indoor school air a growing health concern, protective guidelines will need to look beyond outdoor concentrations to where and how PM accumulates inside.
+GH31B-2614|Wildfire smoke is an intensifying climate-driven hazard, and most human exposure to smoke-related fine particulate matter (PM2.5) occurs indoors. Yet exposure assessments typically rely on ambient outdoor PM2.5 concentrations, even though indoor concentrations can vary substantially among buildings experiencing the same smoke event.
+GH31B-2622|The 2026 Canadian wildfires impacted air quality conditions throughout North America. In the Northeastern United States, smoke conditions coincided with extreme heat events.
+GH41C-3106|Since the late 1880s, oil extraction, production, and refining have been a core part of California and the greater United States’ infrastructure and economy.
+GH44A-02|Urban morbidity among women in India is influenced by exposure to ambient and household indoor air pollution (HIAP), environmental and climatic factors, and sociodemographic factors, yet their combined effects remain underexplored.
+U21D-2876|We will discuss lessons learned from a decade-long effort to translate basic research on Nobel prize winning frequency comb laser technology at national labs and universities into a commercial monitoring network providing continuous, real-time emissions information to operators of over 2.4 million acres of oil and gas production…`;
+const ABS = {};
+ABS_RAW.split('\n').forEach(l => { const i = l.indexOf('|'); if (i > 0) ABS[l.slice(0,i)] = l.slice(i+1); });
+const idMap = {};
+IDS.split(' ').forEach(p => { const i = p.lastIndexOf(':'); idMap[p.slice(0,i)] = p.slice(i+1); });
+
+const items = [];
+RAW.split('\n').forEach(line => {
+  const f = line.split('|'); if (f.length < 8) return;
+  const [n,d,s,e,r,pr,t,tg] = f;
+  const tags = new Set(tg.split(''));
+  if (tags.has('F') || tags.has('W')) tags.add('O');
+  if (tags.has('Z')) tags.add('B');
+  tags.delete('N');
+  if (PAPERS.has(n)) tags.add('P');
+  items.push({n,d,s,e,r,pr,t,tags,poster:r==='PH',sess:false,id:idMap[n]||''});
+});
+SESS.split('\n').forEach(line => {
+  const [n,d,s,e,r,pr,t,tg] = line.split('|');
+  items.push({n,d,s,e,r,pr,t,tags:new Set(tg.split('')),poster:r==='PH',sess:true,id:''});
+});
+const byN = Object.fromEntries(items.map(i => [i.n,i]));
+
+const mins = x => { const [h,m] = x.split(':').map(Number); return h*60+m; };
+const AGU = 'https://studio.m-anage.com/agu/agu26/meetingapp.cgi/';
+
+const state = { day:'07', view:'prog', tags:new Set(), kind:'all', q:'', plan:'list', calDay:null, sel:null };
+let stars = new Set();
+let starsT = 0;               /* when the plan last changed (ms), used to decide which copy wins */
+try {
+  const s = localStorage.getItem('agu26-stars');
+  if (s) { const o = JSON.parse(s);
+    if (Array.isArray(o)) { stars = new Set(o); starsT = 1; }
+    else if (o && Array.isArray(o.stars)) { stars = new Set(o.stars); starsT = o.t || 1; } }
+} catch(e) {}
+let remote = null, remoteStatus = 'local', remoteTimer = null;
+function saveStars(){
+  starsT = Date.now();
+  try { localStorage.setItem('agu26-stars', JSON.stringify({stars:[...stars], t:starsT})); } catch(e) {}
+  queueRemote();
+}
+function adoptRemote(list, t){
+  stars = new Set(list.filter(n => typeof n === 'string'));
+  starsT = t;
+  try { localStorage.setItem('agu26-stars', JSON.stringify({stars:[...stars], t:starsT})); } catch(e) {}
+  const y = window.scrollY; render(); window.scrollTo(0,y);
+}
+function queueRemote(){ if (!remote) return; clearTimeout(remoteTimer); remoteTimer = setTimeout(flushRemote, 500); }
+async function flushRemote(){
+  if (!remote) return;
+  if (remote.busy){ remote.again = true; return; }
+  remote.busy = true;
+  try { await remote.ref.set({stars:[...stars], t:starsT}); remoteStatus = 'account'; } catch(e) { remoteStatus = 'error'; }
+  remote.busy = false; setSyncLine();
+  if (remote.again){ remote.again = false; flushRemote(); }
+}
+function syncText(){
+  return remoteStatus==='account' ? 'Saved to your account as well as this device, so updates and other devices keep your plan.'
+       : remoteStatus==='error' ? 'Could not reach your account storage. Your plan is saved on this device only for now.'
+       : 'Saved on this device only (account storage is not available in this view).';
+}
+function setSyncLine(){ const el = document.getElementById('syncline'); if (el) el.textContent = syncText(); }
+async function initRemote(){
+  try {
+    if (!window.claude || !window.claude.use) return;
+    const user = await window.claude.use('user'), db = await window.claude.use('db');
+    if (!user || !db) return;
+    const id = await user.id(); if (!id) return;
+    remote = { ref: db.doc('data/users/'+id+'/plan'), busy:false, again:false };
+    const snap = await remote.ref.get();
+    remoteStatus = 'account';
+    if (snap.exists) {
+      const d = snap.data() || {}; const rt = d.t || 0, rs = Array.isArray(d.stars) ? d.stars : [];
+      if (rt > starsT) adoptRemote(rs, rt); else if (starsT > rt) queueRemote();
+    } else if (stars.size) { queueRemote(); }
+    remote.ref.onSnapshot(s => {
+      if (!s.exists) return; const d = s.data() || {};
+      if ((d.t || 0) > starsT && Array.isArray(d.stars)) adoptRemote(d.stars, d.t);
+    }, () => {});
+    setSyncLine();
+  } catch(e) { remoteStatus = 'local'; }
+}
+function backupCode(){ return 'AGU26:'+[...stars].sort().join(','); }
+function restoreFrom(text){
+  const t = String(text||'').replace(/^\s*AGU26:/i,'').trim();
+  const ids = t.split(/[\s,;]+/).filter(Boolean).filter(n => byN[n]);
+  let added = 0; ids.forEach(n => { if (!stars.has(n)){ stars.add(n); added++; } });
+  if (added) saveStars();
+  return {found:ids.length, added:added};
+}
+
+function ptNow(){
+  try {
+    const parts = new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+    const g = k => parts.find(p => p.type===k).value;
+    return { ymd:g('year')+'-'+g('month')+'-'+g('day'), day:g('day'), min:Number(g('hour'))*60+Number(g('minute')) };
+  } catch(e) { return null; }
+}
+function liveDay(){ const n = ptNow(); return (n && n.ymd.startsWith('2026-12') && DAYS.some(d => d[0]===n.day)) ? n : null; }
+
+(function pickStartDay(){ const n = liveDay(); if (n) state.day = n.day; })();
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $ = id => document.getElementById(id);
+
+function passes(it){
+  if (state.kind==='O' && it.poster) return false;
+  if (state.kind==='P' && !it.poster) return false;
+  if (state.tags.size){ let ok = false; state.tags.forEach(t => { if (it.tags.has(t)) ok = true; }); if (!ok) return false; }
+  if (state.q){ const hay = (it.t+' '+it.pr+' '+it.n+' '+it.r).toLowerCase(); if (!state.q.split(/\s+/).every(w => hay.includes(w))) return false; }
+  return true;
+}
+
+function starSvg(){ return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17.1 6.6 20l1.1-6.1L3.2 9.6l6.1-.8z" stroke-linejoin="round"/></svg>'; }
+
+function cardHTML(it, opts){
+  opts = opts || {};
+  const b = [];
+  b.push(it.poster ? '<span class="badge poster">'+(it.sess?'Poster session':'Poster')+'</span>' : '<span class="badge oral">'+(it.sess?'Oral session':'Oral talk')+'</span>');
+  if (it.tags.has('L') && !it.sess) b.push('<span class="badge lab">Lab</span>');
+  if (it.tags.has('L') && it.sess) b.push('<span class="badge lab">Lab convened</span>');
+  if (it.tags.has('P')) b.push('<span class="badge paper">Related to your papers</span>');
+  if (it.tags.has('F')) b.push('<span class="badge flare">Flares</span>');
+  const others = ['O','W','B','Z','U','Q'].filter(t => it.tags.has(t) && !(t==='O' && (it.tags.has('F') || it.tags.has('W'))) && !(t==='B' && it.tags.has('Z'))).map(t => TAGNAME[t]);
+  others.forEach(o => b.push('<span class="badge">'+esc(o)+'</span>'));
+  const starred = stars.has(it.n);
+  const time = it.poster ? 'Poster hall open '+it.s+'–'+it.e : it.s+'–'+it.e;
+  const url = AGU+'Paper/'+it.id;
+  const abs = ABS[it.n] ? '<p class="abs">'+esc(ABS[it.n])+'</p><p class="absnote">Shortened to the start and end of the abstract. Copy the link below for the full text.</p>' : '';
+  const link = it.id ? '<details class="links"><summary>Abstract</summary>'+abs+'<div class="urlrow"><input class="urlbox" readonly value="'+url+'" aria-label="Abstract link"><button type="button" class="copybtn" data-copy="'+url+'">Copy</button></div><a href="'+url+'" target="_blank" rel="noopener">Try opening it</a></details>' : '';
+  const isNow = opts.now && !it.poster && opts.now.day===it.d && opts.now.min>=mins(it.s) && opts.now.min<mins(it.e);
+  const conf = (opts.conflicts && opts.conflicts.length) ? opts.conflicts : null;
+  const lab = c => c.sess ? c.n.slice(2) : c.pr.split(',')[0].trim().split(' ').slice(-1)[0];
+  if (conf) b.unshift('<span class="badge conflict">Conflict</span>');
+  const warn = conf ? '<div class="warn">'+(starred?'Overlaps with ':'Conflicts with your plan: ')+conf.map(c => esc(lab(c)+', '+c.s+'–'+c.e+', '+c.t.slice(0,46)+(c.t.length>46?'…':''))).join('; ')+'</div>' : '';
+  return '<article class="card'+(it.tags.has('L')?' labcard':'')+(it.poster?' posterc':'')+(conf?' conflictcard':'')+(isNow?' nowcard':'')+'" data-n="'+esc(it.n)+'">'
+    + (b.length ? '<div class="badges">'+b.join('')+'</div>' : '')
+    + '<h3>'+esc(it.t)+'</h3>'
+    + '<div class="meta"><span class="who">'+esc(it.pr||'')+'</span>'
+    + '<span>'+(it.poster?'Poster hall':'Room '+esc(it.r))+'</span>'
+    + (opts.showTime ? '<span>'+esc(time)+'</span>' : '')
+    + (it.sess ? '' : '<span>'+esc(it.n)+'</span>')+'</div>'
+    + link + warn
+    + '<button class="star" type="button" aria-pressed="'+starred+'" aria-label="'+(starred?'Remove from my plan':'Add to my plan')+'" data-star="'+esc(it.n)+'">'+starSvg()+'</button>'
+    + '</article>';
+}
+
+function dayItems(day){ return items.filter(i => i.d===day && passes(i)); }
+
+function renderChips(){
+  $('fmtbar').innerHTML = '<div class="seg2" role="group" aria-label="Format"><button type="button" data-kind="all" aria-pressed="'+(state.kind==='all')+'">All</button><button type="button" data-kind="O" aria-pressed="'+(state.kind==='O')+'">Orals</button><button type="button" data-kind="P" aria-pressed="'+(state.kind==='P')+'">Posters</button></div>';
+  $('chips').innerHTML = TAGS.map(([k,l]) => '<button type="button" class="chip'+(k==='L'?' lab':'')+'" data-tag="'+k+'" aria-pressed="'+state.tags.has(k)+'">'+esc(l)+'</button>').join('');
+}
+function renderDays(){
+  const nowD = liveDay();
+  $('days').innerHTML = DAYS.map(([k,w,l]) => {
+    const c = items.filter(i => i.d===k && passes(i)).length;
+    return '<button type="button" class="day" data-day="'+k+'" aria-pressed="'+(state.day===k)+'"><b>'+w+' '+l.replace('Dec ','')+'</b><span>'+(nowD&&nowD.day===k?'today, ':'')+c+(c===1?' item':' items')+'</span></button>';
+  }).join('');
+}
+
+function renderProgram(){
+  const mineAll = items.filter(i => stars.has(i.n));
+  const nowD = liveDay();
+  const list = dayItems(state.day);
+  const tools = '<details class="tools"'+(state.q?' open':'')+'><summary>Search</summary><div class="row">'
+    + '<input type="search" id="q" placeholder="Search title, name, room" value="'+esc(state.q)+'" aria-label="Search">'
+    
+    + '</div></details>';
+  if (!list.length){
+    $('main').innerHTML = tools + '<div class="empty">Nothing on this day matches your filters.<br><button type="button" id="clear">Clear filters</button></div>' + foot();
+    return;
+  }
+  const groups = new Map();
+  list.sort((a,b) => (mins(a.s)-mins(b.s)) || ((a.poster?1:0)-(b.poster?1:0)) || a.n.localeCompare(b.n));
+  list.forEach(it => { const key = (it.poster?'P':'O')+'|'+it.s+'|'+(it.poster?it.e:''); if (!groups.has(key)) groups.set(key,[]); groups.get(key).push(it); });
+  const sorted = [...groups.entries()].sort((a,b) => { const [pa,sa] = a[0].split('|'), [pb,sb] = b[0].split('|'); return (mins(sa)-mins(sb)) || (pa==='P'?1:-1); });
+  let html = tools + '<p class="summary">'+list.length+' item'+(list.length===1?'':'s')+' on '+DAYS.find(d=>d[0]===state.day)[1]+', '+DAYS.find(d=>d[0]===state.day)[2]+'.'+(mineAll.length ? ' '+list.filter(it => conflictsFor(it,mineAll).length).length+' conflict with your plan.' : '')+'</p>';
+  sorted.forEach(([key,arr]) => {
+    const [kind,s,e] = key.split('|');
+    const endMin = kind==='P' ? mins(arr[0].e) : Math.max(...arr.map(a => mins(a.e)));
+    const live = nowD && nowD.day===state.day && nowD.min>=mins(s) && nowD.min<endMin;
+    html += '<section class="group" data-end="'+endMin+'"><div class="rail"><b>'+s+'</b><span>'+(kind==='P'?'to '+e:'')+'</span><br><span class="fmtlabel">'+(kind==='P'?'Posters':'Orals')+'</span>'+(live?'<div class="nowtag">Now</div>':'')+'</div><div class="list">'
+      + (kind==='P' ? '<div class="room">Poster hall, Moscone South Halls ABC</div>' : '')
+      + arr.map(it => cardHTML(it,{now:nowD,showTime:kind==='O',conflicts:conflictsFor(it,mineAll)})).join('') + '</div></section>';
+  });
+  $('main').innerHTML = html + foot();
+}
+
+function foot(){
+  return '<p class="foot">211 talks and posters pulled from the AGU26 online program on Dec 6, plus Rob’s sessions. This is a shortlist for your topics, not the whole meeting. Room changes happen, so check the AGU app before you walk across Moscone.</p>';
+}
+
+function conflictsFor(it, list){
+  if (it.poster) return [];
+  return list.filter(o => o.n!==it.n && !o.poster && o.d===it.d && mins(o.s)<mins(it.e) && mins(it.s)<mins(o.e) && !(it.sess && o.n.startsWith(it.n.slice(2)+'-')) && !(o.sess && it.n.startsWith(o.n.slice(2)+'-')));
+}
+
+function planText(){
+  const mine = items.filter(i => stars.has(i.n)).sort((a,b)=>(a.d+a.s)<(b.d+b.s)?-1:1);
+  let out = ''; let cur = '';
+  mine.forEach(i => {
+    const d = DAYS.find(x => x[0]===i.d);
+    if (cur!==i.d){ cur = i.d; out += (out?'\n':'')+d[1]+' '+d[2]+'\n'; }
+    out += '  '+i.s+(i.poster?'–'+i.e+' poster hall':'–'+i.e+' room '+i.r)+'  '+(i.pr?i.pr+': ':'')+i.t+(i.sess?'':' ('+i.n+')')+'\n';
+  });
+  return out || 'Nothing starred yet.';
+}
+
+function hhmm(m){ return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); }
+function renderCalendar(mine){
+  const days = DAYS.filter(([k]) => mine.some(i => i.d===k));
+  if (!state.calDay || !days.some(d => d[0]===state.calDay)) state.calDay = days[0][0];
+  let html = '<div class="cdays" role="group" aria-label="Day">'+days.map(([k,w,l]) => {
+    const c = mine.filter(i => i.d===k).length;
+    return '<button type="button" class="cday" data-cday="'+k+'" aria-pressed="'+(state.calDay===k)+'"><b>'+w+' '+l.replace('Dec ','')+'</b><span>'+c+(c===1?' item':' items')+'</span></button>';
+  }).join('')+'</div>';
+  const dayItems = mine.filter(i => i.d===state.calDay);
+  const orals = dayItems.filter(i => !i.poster), posters = dayItems.filter(i => i.poster);
+  const PX = 3, GAP = 22, MINH = 30;
+  /* hours that hold something; empty stretches collapse into a thin gap */
+  const hrs = new Set();
+  dayItems.forEach(i => { const s = mins(i.s), e = Math.max(mins(i.e), s+10); for (let h=Math.floor(s/60); h<=Math.floor((e-1)/60); h++) hrs.add(h); });
+  const H0 = [...hrs].sort((a,b) => a-b);
+  const off = {}; const gaps = []; let y = 0;
+  H0.forEach((h,ix) => {
+    if (ix>0 && h !== H0[ix-1]+1){ gaps.push({y:y,from:H0[ix-1]+1,to:h}); y += GAP; }
+    off[h] = y; y += 60*PX;
+  });
+  const Y = m => off[Math.floor(m/60)] + (m%60)*PX;
+  const OW = posters.length ? (orals.length ? '66%' : '0%') : '100%';
+  let g = '<div class="cal" style="height:'+y+'px;--ow:'+OW+'">';
+  H0.forEach(h => { g += '<div class="hl" style="top:'+off[h]+'px"><span>'+hhmm(h*60)+'</span></div>'; });
+  gaps.forEach(x => { g += '<div class="gp" style="top:'+x.y+'px;height:'+GAP+'px"><span>'+hhmm(x.from*60)+' to '+hhmm(x.to*60)+' empty</span></div>'; });
+  const ev = orals.map(i => ({it:i,s:mins(i.s),e:mins(i.e),ve:Math.max(mins(i.e),mins(i.s)+Math.ceil(MINH/PX))})).sort((a,b) => a.s-b.s || a.e-b.e);
+  let cols = [], cluster = [], cEnd = -1;
+  const flush = () => { const n = cols.length; cluster.forEach(x => x.cols = n); cols = []; cluster = []; };
+  ev.forEach(x => {
+    if (cluster.length && x.s >= cEnd) { flush(); cEnd = -1; }
+    let c = cols.findIndex(end => end <= x.s); if (c < 0){ c = cols.length; cols.push(0); }
+    cols[c] = x.ve; x.col = c; cluster.push(x); cEnd = Math.max(cEnd, x.ve);
+  });
+  flush();
+  ev.forEach(x => {
+    const it = x.it, top = Y(x.s), hgt = Math.max(Y(x.e-1)+PX-top, MINH);
+    const conf = conflictsFor(it, orals).length > 0;
+    const cls = 'ev'+(it.tags.has('L')?' lab':'')+(conf?' conf':'')+(hgt<50?' short':'');
+    g += '<button type="button" class="'+cls+'" data-sel="'+esc(it.n)+'" style="top:'+top+'px;height:'+hgt+'px;left:calc('+x.col+' / '+x.cols+' * var(--ow));width:calc(var(--ow) / '+x.cols+' - 3px)"><span class="et">'+it.s+'\u2013'+it.e+'</span><span class="en">'+esc(it.t)+'</span></button>';
+  });
+  const blocks = new Map();
+  posters.forEach(it => { const k = it.s+'|'+it.e; if (!blocks.has(k)) blocks.set(k,[]); blocks.get(k).push(it); });
+  blocks.forEach((arr,k) => {
+    const [s,e] = k.split('|'); const top = Y(mins(s)), hgt = Y(mins(e)-1)+PX-top;
+    const left = orals.length ? 'calc(var(--ow) + 3px)' : '0';
+    const width = orals.length ? 'calc(100% - var(--ow) - 3px)' : '100%';
+    g += '<div class="pz" style="top:'+top+'px;height:'+hgt+'px;left:'+left+';width:'+width+'"><h4>Posters '+s+'\u2013'+e+'</h4>'+arr.map(it => '<button type="button" data-sel="'+esc(it.n)+'"><b>'+esc((it.pr||'').split(',')[0])+'</b>'+esc(it.t.length>64?it.t.slice(0,62)+'\u2026':it.t)+'</button>').join('')+'</div>';
+  });
+  const nowD = liveDay();
+  if (nowD && nowD.day===state.calDay && off[Math.floor(nowD.min/60)] !== undefined) g += '<div class="nowline" style="top:'+Y(nowD.min)+'px"></div>';
+  g += '</div>';
+  html += g;
+  const sel = state.sel && byN[state.sel];
+  if (sel) {
+    html += '<div class="sheet" role="dialog" aria-label="Talk details"><h3>'+esc(sel.t)+'</h3><div class="meta"><span class="who">'+esc(sel.pr||'')+'</span><span>'+(sel.poster?'Poster hall, '+sel.s+'\u2013'+sel.e:'Room '+esc(sel.r)+', '+sel.s+'\u2013'+sel.e)+'</span>'+(sel.sess?'':'<span>'+esc(sel.n)+'</span>')+'</div><div class="row2"><button type="button" data-unstar="'+esc(sel.n)+'">Remove from plan</button><button type="button" class="primary" data-closesheet="1">Close</button></div></div>';
+  }
+  return html;
+}
+
+function renderPlan(){
+  const mine = items.filter(i => stars.has(i.n)).sort((a,b)=>(a.d+a.s)<(b.d+b.s)?-1:1);
+  if (!mine.length){
+    $('main').innerHTML = '<div class="empty">Your plan is empty.<br>Tap the star on any talk in the program to add it here.<br><button type="button" id="toProg">Browse the program</button></div>' + foot();
+    return;
+  }
+  let nConf = 0; mine.forEach(i => { if (conflictsFor(i,mine).length) nConf++; });
+  let html = '<p class="summary">'+mine.length+' starred'+(nConf?', '+nConf+' with overlapping oral times':'')+'.</p>';
+  html += '<p class="absnote" id="syncline">'+esc(syncText())+'</p>';
+  html += '<div class="pv"><div class="seg2" role="group" aria-label="Plan view"><button type="button" data-pview="list" aria-pressed="'+(state.plan==='list')+'">List</button><button type="button" data-pview="cal" aria-pressed="'+(state.plan==='cal')+'">Calendar</button></div></div>';
+  if (state.plan==='cal'){
+    html += renderCalendar(mine);
+  } else {
+  DAYS.forEach(([k,w,l]) => {
+    const arr = mine.filter(i => i.d===k); if (!arr.length) return;
+    html += '<h2 class="dayhead">'+w+', '+l+'</h2><div class="list">'+arr.map(it => cardHTML(it,{showTime:true,conflicts:conflictsFor(it,mine)})).join('')+'</div>';
+  });
+  }
+  html += '<details class="tools"><summary>Backup code</summary><p class="absnote">Paste this into your notes. If your plan ever disappears, paste it into the box below and tap Restore.</p><textarea class="plantext" id="codebox" readonly style="min-height:70px">'+esc(backupCode())+'</textarea><div class="row"><button type="button" class="mini" id="copyCode">Copy code</button></div><div class="row"><input type="search" id="restoreIn" placeholder="Paste a backup code here" aria-label="Backup code"><button type="button" class="mini" id="restoreBtn">Restore</button></div><p class="absnote" id="restoreMsg"></p></details>';
+  html += '<details class="tools" style="margin-top:18px"><summary>Copy as text</summary><textarea class="plantext" id="plantext" readonly>'+esc(planText())+'</textarea><div class="row"><button type="button" class="mini" id="copyPlan">Copy</button><button type="button" class="mini" id="clearPlan">Clear my plan</button></div></details>';
+  $('main').innerHTML = html + foot();
+}
+
+function render(){
+  $('vProg').setAttribute('aria-pressed', state.view==='prog');
+  $('vPlan').setAttribute('aria-pressed', state.view==='plan');
+  $('vPlan').textContent = 'My plan'+(stars.size?' ('+stars.size+')':'');
+  const hideBars = state.view==='plan';
+  $('days').style.display = hideBars ? 'none' : '';
+  $('chips').style.display = hideBars ? 'none' : '';
+  $('fmtbar').style.display = hideBars ? 'none' : '';
+  $('nowBtn').style.display = hideBars ? 'none' : '';
+  renderChips(); renderDays();
+  if (state.view==='prog') renderProgram(); else renderPlan();
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.id==='copyCode'){
+    const ta = $('codebox'); const done = () => { t.textContent = 'Copied'; setTimeout(() => { t.textContent = 'Copy code'; }, 1500); };
+    try { navigator.clipboard.writeText(ta.value).then(done, () => { ta.focus(); ta.select(); t.textContent = 'Selected, press copy'; }); } catch(err){ ta.focus(); ta.select(); t.textContent = 'Selected, press copy'; }
+    return;
+  }
+  if (t.id==='restoreBtn'){
+    const r = restoreFrom($('restoreIn').value);
+    if (r.added){ const y = window.scrollY; render(); window.scrollTo(0,y); const m = $('restoreMsg'); if (m){ m.textContent = 'Restored '+r.added+' item'+(r.added===1?'':'s')+'.'; const d = m.closest('details'); if (d) d.open = true; } }
+    else { const m = $('restoreMsg'); if (m) m.textContent = r.found ? 'Those talks are already in your plan.' : 'No talks found in that code.'; }
+    return;
+  }
+  if (t.dataset.pview){ state.plan = t.dataset.pview; state.sel = null; render(); return; }
+  if (t.dataset.cday){ state.calDay = t.dataset.cday; state.sel = null; render(); window.scrollTo(0,0); return; }
+  if (t.dataset.sel){ state.sel = t.dataset.sel; const y = window.scrollY; render(); window.scrollTo(0,y); return; }
+  if (t.dataset.closesheet){ state.sel = null; const y = window.scrollY; render(); window.scrollTo(0,y); return; }
+  if (t.dataset.unstar){ stars.delete(t.dataset.unstar); saveStars(); state.sel = null; const y = window.scrollY; render(); window.scrollTo(0,y); return; }
+  if (t.id==='vProg'){ state.view='prog'; state.sel = null; render(); return; }
+  if (t.id==='vPlan'){ state.view='plan'; render(); window.scrollTo(0,0); return; }
+  if (t.dataset.day){ state.day = t.dataset.day; render(); window.scrollTo(0,0); return; }
+  if (t.dataset.tag){ const k = t.dataset.tag; state.tags.has(k) ? state.tags.delete(k) : state.tags.add(k); render(); return; }
+  if (t.dataset.kind){ state.kind = t.dataset.kind; render(); return; }
+  if (t.dataset.star){ const n = t.dataset.star; stars.has(n) ? stars.delete(n) : stars.add(n); saveStars(); const y = window.scrollY; render(); window.scrollTo(0,y); return; }
+  if (t.id==='clear'){ state.tags.clear(); state.kind='all'; state.q=''; render(); return; }
+  if (t.id==='toProg'){ state.view='prog'; render(); return; }
+  if (t.id==='clearPlan'){ stars = new Set(); saveStars(); render(); return; }
+  if (t.id==='copyPlan'){
+    const ta = $('plantext');
+    const done = () => { t.textContent = 'Copied'; setTimeout(() => { t.textContent = 'Copy'; }, 1500); };
+    try { navigator.clipboard.writeText(ta.value).then(done, () => { ta.focus(); ta.select(); t.textContent = 'Press copy on the selected text'; }); }
+    catch(err){ ta.focus(); ta.select(); t.textContent = 'Press copy on the selected text'; }
+    return;
+  }
+  if (t.dataset.copy){
+    const inp = t.parentNode.querySelector('input');
+    const done = () => { t.textContent = 'Copied'; setTimeout(() => { t.textContent = 'Copy'; }, 1500); };
+    const sel = () => { inp.focus(); inp.select(); t.textContent = 'Selected, press copy'; };
+    try { navigator.clipboard.writeText(t.dataset.copy).then(done, sel); } catch(err){ sel(); }
+    return;
+  }
+  if (t.id==='nowBtn'){ jumpNow(); return; }
+});
+document.addEventListener('input', e => {
+  if (e.target.id==='q'){ state.q = e.target.value.trim().toLowerCase(); const pos = e.target.selectionStart; renderDays(); renderProgram(); const q = $('q'); if (q){ q.focus(); try{ q.setSelectionRange(pos,pos);}catch(x){} } }
+});
+
+function jumpNow(){
+  const n = liveDay();
+  if (!n){ state.day='07'; state.view='prog'; render(); window.scrollTo(0,0); return; }
+  state.view='prog'; state.day = n.day; render();
+  const g = [...document.querySelectorAll('.group')].find(el => Number(el.dataset.end) > n.min);
+  if (g) g.scrollIntoView({block:'start'}); else window.scrollTo(0,0);
+}
+
+render();
+initRemote();
+setInterval(() => { if (state.view==='prog' && liveDay() && !document.activeElement.matches('input')) { const y = window.scrollY; render(); window.scrollTo(0,y); } }, 60000);
+</script>
+</body>
+</html>
